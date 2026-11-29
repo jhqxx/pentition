@@ -866,11 +866,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
 
   ipcMain.handle('import:template', async () => {
     requireUser()
-    const stamp = new Date()
-      .toISOString()
-      .slice(0, 16)
-      .replace(/[-:T]/g, '')
-    return saveWorkbook(`信访线索导入模板-${stamp}.xlsx`, buildImportTemplate(), {
+    return saveWorkbook(`信访线索导入模板-${stamp()}.xlsx`, buildImportTemplate(), {
       module: '信访管理',
       content: '下载 Excel 导入模板',
     })
@@ -1057,6 +1053,36 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
       module: '首页统计',
       content: '导出统计报表',
     })
+  })
+  ipcMain.handle('export:home', async () => {
+    requireUser()
+    const win = getWindow()
+    if (!win) return fail('主窗口不可用')
+    // 等字体与布局稳定，避免登录后立刻导出得到空白页
+    await win.webContents.executeJavaScript(
+      `(async()=>{ if (document.fonts?.ready) await document.fonts.ready; await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); await new Promise(r=>setTimeout(r,150)); })()`,
+      true,
+    )
+    const pdf = await win.webContents.printToPDF({
+      printBackground: true,
+      landscape: true,
+      pageSize: 'A3',
+      margins: { top: 0.25, bottom: 0.25, left: 0.25, right: 0.25 },
+    })
+    const filePath = path.join(app.getPath('downloads'), `信访统计报表-${stamp()}.pdf`)
+    fs.writeFileSync(filePath, pdf)
+    const user = requireUser()
+    addLog({
+      userName: user.username,
+      userRealName: user.realName,
+      userRole: user.role,
+      operationType: '导出',
+      operationModule: '首页统计',
+      operationContent: '导出首页 PDF',
+      targetName: path.basename(filePath),
+      ipAddress: localIp(),
+    })
+    return ok(filePath)
   })
 
   ipcMain.handle('settings:get', () => {

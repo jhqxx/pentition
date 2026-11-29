@@ -1271,6 +1271,9 @@ export function saveComplaint(input: Record<string, string | null>, isNew: boole
   if (dictIs('被反映人类型', data.TargetType, 'IND') && !String(data.IdCard ?? '').trim()) {
     throw new Error('被反映人为个人时，身份证号必填')
   }
+  if (dictIs('被反映人类型', data.TargetType, 'ORG') && !String(data.OrganizationName ?? '').trim()) {
+    throw new Error('被反映人为单位时，单位名称必填')
+  }
   // 只保留目标表真实存在的列，避免外部多传字段导致 Unknown named parameter
   const allowed = new Set(tableColumns(target))
   const columns = Object.keys(data).filter((k) => allowed.has(k))
