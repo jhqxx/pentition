@@ -95,6 +95,7 @@
         <h2>处置情况</h2>
         <span class="card-note">四种形态 · 可多选 · 子字典自动展开</span>
       </header>
+      <div class="forms-body">
       <div class="forms-grid">
         <div v-for="g in layer.forms" :key="g.name" class="form-group" title="查看对应数据集" @click="openForm(g.name)">
           <div class="fg-head">
@@ -108,6 +109,18 @@
           </div>
         </div>
         <div v-if="!layer.forms.length" class="empty">尚未维护“处置形态”字典</div>
+      </div>
+        <div class="forms-pie">
+          <div class="pie" :style="formsDonutStyle">
+            <div class="pie-center"><b>{{ formTotal }}</b><span>件次</span></div>
+          </div>
+          <div class="pie-legend">
+            <span v-for="(g, i) in layer.forms" :key="g.name">
+              <i :style="{ background: formColors[i % formColors.length] }" />{{ g.name }}
+              <b>{{ pctOf(g.value, formTotal) }}%</b>
+            </span>
+          </div>
+        </div>
       </div>
       <div class="multi-note">
         可多选：同一{{ layerName === '线索' ? '线索' : '信访件' }}可同时计入多种形态；当前合计
@@ -154,6 +167,7 @@ const emptyLayer = (): ReportLayer => ({
 })
 
 const palette = ['#1f6fb2', '#2f8f83', '#b45309', '#7a5aa8', '#c2410c', '#0e7490', '#4d7c0f', '#9d174d', '#475569', '#a16207']
+const formColors = ['#1f6fb2', '#2f8f83', '#b45309', '#7a5aa8', '#0e7490']
 const router = useRouter()
 const active = ref<'clue' | 'letter'>('clue')
 const report = ref<Report>({ clue: emptyLayer(), letter: emptyLayer(), months: [], days: [] })
@@ -175,6 +189,21 @@ const layer = computed(() => report.value[active.value])
 const layerName = computed(() => (active.value === 'clue' ? '线索' : '信访'))
 const methods = computed(() => layer.value.methods)
 const formTotal = computed(() => layer.value.forms.reduce((sum, g) => sum + g.value, 0))
+
+const formsDonutStyle = computed(() => {
+  const items = layer.value.forms
+    .map((g, i) => ({ ...g, color: formColors[i % formColors.length] }))
+    .filter((g) => g.value > 0)
+  const total = items.reduce((sum, g) => sum + g.value, 0)
+  if (!total) return { background: 'conic-gradient(var(--rule) 0 100%)' }
+  let cursor = 0
+  const stops = items.map((g) => {
+    const start = cursor
+    cursor += (g.value / total) * 100
+    return `${g.color} ${start.toFixed(2)}% ${cursor.toFixed(2)}%`
+  })
+  return { background: `conic-gradient(${stops.join(', ')})` }
+})
 const series = computed(() => {
   const points = reportMode.value === 'month' ? report.value.days : report.value.months
   const values = points.map((p) => (active.value === 'clue' ? p.clue : p.letter))
@@ -560,12 +589,53 @@ onBeforeUnmount(() => {
 .hand-foot b { color: var(--ink); }
 .ok { color: var(--ok); }
 .danger { color: #b42318; }
+.forms-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 14rem;
+  gap: 1rem;
+  align-items: start;
+  padding: 0.65rem 0.9rem 0;
+}
 .forms-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem;
-  padding: 0.65rem 0.9rem 0;
 }
+.forms-pie {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+.forms-pie .pie {
+  position: relative;
+  width: 7rem;
+  height: 7rem;
+  border-radius: 50%;
+}
+.pie-center {
+  position: absolute;
+  inset: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--surface);
+}
+.pie-center b { font-size: 1.25rem; line-height: 1; color: var(--ink); }
+.pie-center span { font-size: 0.62rem; color: var(--ink-3); }
+.pie-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  width: 100%;
+  font-size: 0.66rem;
+  color: var(--ink-3);
+}
+.pie-legend span { display: flex; align-items: center; gap: 0.25rem; }
+.pie-legend i { width: 0.4rem; height: 0.4rem; border-radius: 50%; flex: none; }
+.pie-legend b { margin-left: auto; color: var(--ink-2); font-weight: 600; }
 .form-group {
   padding: 0.45rem 0.6rem;
   border: 1px solid var(--rule);

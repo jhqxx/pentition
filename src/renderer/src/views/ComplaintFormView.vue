@@ -153,14 +153,21 @@
               <el-form-item label="职务">
                 <el-input v-model="t.TargetPost" class="fill" />
               </el-form-item>
-              <el-form-item label="工作经历">
-                <el-input v-model="t.WorkExperience" class="fill" />
-              </el-form-item>
               <el-form-item label="联系方式">
                 <el-input v-model="t.ContactPhone" class="fill" />
               </el-form-item>
-              <el-form-item label="联系地址">
+              <el-form-item label="联系地址" class="span-2">
                 <el-input v-model="t.ContactAddress" class="fill" />
+              </el-form-item>
+              <el-form-item label="工作经历" class="span-2">
+                <el-input
+                  v-model="t.WorkExperience"
+                  type="textarea"
+                  :rows="5"
+                  maxlength="2000"
+                  show-word-limit
+                  placeholder="完整填写工作经历，可换行"
+                />
               </el-form-item>
             </template>
           </div>
@@ -246,7 +253,7 @@
             />
           </el-form-item>
           <el-form-item label="办理情况">
-            <el-input v-model="form.HandleStatus" type="textarea" :rows="3" />
+            <el-input v-model="form.HandleStatus" type="textarea" :rows="4" placeholder="可写多行" />
           </el-form-item>
         </div>
       </section>
@@ -340,7 +347,7 @@
             <el-input v-model="form.RealNameReport" type="textarea" :rows="2" />
           </el-form-item>
           <el-form-item label="备注" class="span-3">
-            <el-input v-model="form.Remark" type="textarea" :rows="2" />
+            <el-input v-model="form.Remark" type="textarea" :rows="3" />
           </el-form-item>
         </div>
       </section>
