@@ -257,8 +257,9 @@ export function normalizeDictStoredValues(): number {
         if (row.v === null || row.v === undefined || row.v === '') continue
         const next = multi
           ? row.v
-              .split(',')
+              .split(/[,;；]/)
               .map((part) => dictValueOf(className, part.trim()))
+              .filter(Boolean)
               .join(',')
           : dictValueOf(className, row.v)
         if (next !== row.v) {
