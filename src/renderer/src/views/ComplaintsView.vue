@@ -163,32 +163,39 @@
           </el-tooltip>
         </template>
       </el-table-column>
-      <el-table-column label="操作" :width="filter.deleted ? 100 : 240" fixed="right" align="left" class-name="cell-actions">
+      <el-table-column label="操作" :width="filter.deleted ? 110 : 196" fixed="right" align="left" class-name="cell-actions">
         <template #default="{ row }">
-          <el-button v-if="!filter.deleted" link type="primary" @click="openHandle(row)">办理</el-button>
-          <el-button link type="primary" @click="openDetail(row)">查看</el-button>
-          <el-button
-            v-if="!isClue && !row.ParentCode && !filter.deleted"
-            link
-            type="primary"
-            @click="convertToClue('basic', String(row.OriginalCode))"
-          >转线索</el-button>
           <template v-if="filter.deleted">
-            <el-button link @click="restoreRow(row)">恢复</el-button>
+            <div class="act-line">
+              <el-button link type="primary" @click="openDetail(row)">查看</el-button>
+              <el-button link @click="restoreRow(row)">恢复</el-button>
+            </div>
           </template>
           <template v-else>
-            <el-button link @click="openEdit(row)">编辑</el-button>
-            <el-tooltip
-              v-if="!isClue && row.ParentCode"
-              :content="!allowUnlink && row.ConvertedTime ? '系统设置已禁止取消该关联' : ''"
-              placement="top"
-              :show-after="300"
-              :disabled="allowUnlink || !row.ConvertedTime"
-            >
-              <el-button link :disabled="!allowUnlink && !!row.ConvertedTime" @click="unlinkRow(row)">取消关联</el-button>
-            </el-tooltip>
-            <el-button v-if="!isClue && !row.ParentCode" link @click="openAssign(row)">关联</el-button>
-            <el-button link type="danger" @click="removeRow(row)">删除</el-button>
+            <div class="act-line">
+              <el-button v-if="!filter.deleted" link type="primary" @click="openHandle(row)">办理</el-button>
+              <el-button link type="primary" @click="openDetail(row)">查看</el-button>
+              <el-button
+                v-if="!isClue && !row.ParentCode"
+                link
+                type="primary"
+                @click="convertToClue('basic', String(row.OriginalCode))"
+              >转线索</el-button>
+            </div>
+            <div class="act-line">
+              <el-button link @click="openEdit(row)">编辑</el-button>
+              <el-tooltip
+                v-if="!isClue && row.ParentCode"
+                :content="!allowUnlink && row.ConvertedTime ? '系统设置已禁止取消该关联' : ''"
+                placement="top"
+                :show-after="300"
+                :disabled="allowUnlink || !row.ConvertedTime"
+              >
+                <el-button link :disabled="!allowUnlink && !!row.ConvertedTime" @click="unlinkRow(row)">取消关联</el-button>
+              </el-tooltip>
+              <el-button v-if="!isClue && !row.ParentCode" link @click="openAssign(row)">关联</el-button>
+              <el-button link type="danger" @click="removeRow(row)">删除</el-button>
+            </div>
           </template>
         </template>
       </el-table-column>
@@ -2323,7 +2330,7 @@ onMounted(async () => {
 .sla-over { color: #9a2f27; font-weight: 600; }
 .sla-soon { color: #b45309; }
 .sla-done { color: var(--ink-3); }
-:deep(.complaints-table td.cell-actions .cell) { display: flex; align-items: center; justify-content: flex-start; gap: 0.375rem; padding-left: 0.75rem; padding-right: 0.25rem; overflow: hidden; box-shadow: inset 1px 0 0 var(--rule); }
+:deep(.complaints-table td.cell-actions .cell) { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.0625rem; padding-left: 0.75rem; padding-right: 0.25rem; overflow: hidden; box-shadow: inset 1px 0 0 var(--rule); }
 :deep(.complaints-table td.cell-actions .el-button) { margin-left: 0; font-size: 0.75rem; }
 
 .list-meta {
@@ -2350,5 +2357,15 @@ onMounted(async () => {
 :deep(.complaints-table .el-table__body .cell) {
   padding-top: 0;
   padding-bottom: 0;
+}
+
+.act-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+.act-line .el-button {
+  margin-left: 0;
 }
 </style>
