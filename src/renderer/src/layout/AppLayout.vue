@@ -9,8 +9,8 @@
         <div class="brand">
           <img class="logo" :src="logoApp" alt="" />
           <span class="brand-text">
-            <span class="brand-name">审查调查</span>
-            <span class="brand-sub">工作平台</span>
+            <span class="brand-name">连云港港口控股集团</span>
+            <span class="brand-sub">审查调查工作平台</span>
           </span>
           <button
           class="bar-btn brand-toggle"
@@ -76,7 +76,7 @@
     <el-container class="body">
       <el-header class="topbar">
         <div class="crumb">
-          <span class="crumb-app">审查调查工作平台</span>
+          <span class="crumb-app">连云港港口控股集团审查调查工作平台</span>
           <span class="crumb-sep">/</span>
           <span class="crumb-current">{{ currentTitle }}</span>
         </div>
@@ -644,7 +644,7 @@ onBeforeUnmount(() => {
 }
 
 .brand-name {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--ink);
