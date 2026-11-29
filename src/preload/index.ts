@@ -131,6 +131,10 @@ const api = {
       copyData?: boolean
     }) => invoke('settings:save', payload),
   },
+  backup: {
+    create: () => invoke('backup:create'),
+    restore: () => invoke('backup:restore'),
+  },
   app: {
     reveal: (target: 'db' | 'attachments' | 'downloads') => invoke('app:reveal', target),
   meta: () => invoke('app:meta'),

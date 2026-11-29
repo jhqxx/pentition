@@ -43,6 +43,21 @@
 
         <section class="panel">
           <header class="panel-head">
+            <h2 class="panel-title">数据维护</h2>
+            <span class="state state-ok">备份 / 恢复</span>
+          </header>
+          <p class="hint">
+            备份会在你选择的文件夹下生成 <span class="mono">petition-backup-时间戳</span>，内含数据库与附件；
+            恢复会覆盖当前数据库和附件，并在覆盖前自动留一份 <span class="mono">.pre-restore</span> 副本。
+          </p>
+          <div class="backup-actions">
+            <el-button :icon="FolderOpened" :loading="backingUp" @click="doBackup">备份数据</el-button>
+            <el-button :icon="Upload" :loading="restoring" @click="doRestore">恢复数据</el-button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <header class="panel-head">
             <h2 class="panel-title">运行环境</h2>
           </header>
           <dl class="meta">
@@ -121,6 +136,8 @@
             <li><i class="sw sw-doing" />办理中：其余情况，不上色</li>
           </ul>
         </section>
+
+        
       </div>
     </div>
     <div class="save-bar">
@@ -138,9 +155,11 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Check, FolderOpened, RefreshLeft } from '@element-plus/icons-vue'
+import { Check, FolderOpened, RefreshLeft, Upload } from '@element-plus/icons-vue'
 
 const saving = ref(false)
+const backingUp = ref(false)
+const restoring = ref(false)
 const userData = ref('')
 const meta = reactive<Record<string, string>>({})
 const DEFAULTS = { letterSlaDays: 60, clueSlaDays: 60, soonDays: 15, disposeDays: 30, allowUnlinkClue: true }
@@ -176,6 +195,46 @@ const suggestedSoon = computed(() => Math.max(1, Math.floor(minWindow.value / 3)
 function dueOn(days: number): string {
   const d = new Date(Date.now() + days * 86400000)
   return `${d.getMonth() + 1} 月 ${d.getDate()} 日`
+}
+
+async function doBackup(): Promise<void> {
+  backingUp.value = true
+  try {
+    const res = await window.api.backup.create()
+    if (res?.canceled) return
+    if (!res?.ok) {
+      ElMessage.error(res?.error ?? '备份失败')
+      return
+    }
+    const { path: dir, files, bytes } = res.data as { path: string; files: number; bytes: number }
+    ElMessage.success(`已备份 ${files} 个文件（${(bytes / 1024 / 1024).toFixed(1)} MB）到 ${dir}`)
+  } finally {
+    backingUp.value = false
+  }
+}
+
+async function doRestore(): Promise<void> {
+  try {
+    await ElMessageBox.confirm(
+      '恢复会用备份覆盖当前数据库与附件，并自动重启应用。覆盖前会留一份 .pre-restore 安全副本。',
+      '恢复数据',
+      { type: 'warning', confirmButtonText: '选择备份并恢复', cancelButtonText: '取消' },
+    )
+  } catch {
+    return
+  }
+  restoring.value = true
+  try {
+    const res = await window.api.backup.restore()
+    if (res?.canceled) return
+    if (!res?.ok) {
+      ElMessage.error(res?.error ?? '恢复失败')
+      return
+    }
+    ElMessage.success('恢复完成，应用即将重启')
+  } finally {
+    restoring.value = false
+  }
 }
 
 async function load(): Promise<void> {
@@ -506,4 +565,5 @@ onMounted(load)
   color: var(--ink);
   word-break: break-all;
 }
+.backup-actions { display: flex; gap: 0.5rem; padding-top: 0.25rem; }
 </style>

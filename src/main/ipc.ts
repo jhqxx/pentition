@@ -10,6 +10,7 @@ import {
 } from './excel'
 import { complaintPrintHtml, listPrintHtml } from './print'
 import { copyDatabase, defaults, readSettings, writeSettings } from './settings'
+import { createBackup, restoreBackup } from './backup'
 import { clearLogin, readLogin, saveLogin } from './credentials'
 import { LOGIN_MIN, LOGIN_SIZE, WORK_MIN, WORK_SIZE, resizeTo } from './windowSizes'
 import type { StatsRange } from '../shared/stats'
@@ -1126,6 +1127,59 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
       ipAddress: localIp(),
     })
     return ok(filePath)
+  })
+
+  ipcMain.handle('backup:create', async () => {
+    try {
+      if (process.env.MALL_TEST_HOOKS === '1' && process.env.MALL_TEST_BACKUP_DIR) {
+        return { ok: true, data: createBackup(process.env.MALL_TEST_BACKUP_DIR) }
+      }
+      const win = getWindow()
+      const options = {
+        title: '选择备份保存位置',
+        buttonLabel: '保存到此文件夹',
+        properties: ['openDirectory', 'createDirectory'] as Array<'openDirectory' | 'createDirectory'>,
+      }
+      const picked = win
+        ? await dialog.showOpenDialog(win, options)
+        : await dialog.showOpenDialog(options)
+      if (picked.canceled || !picked.filePaths[0]) return { ok: false, canceled: true }
+      const result = createBackup(picked.filePaths[0])
+      return { ok: true, data: result }
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) }
+    }
+  })
+
+  ipcMain.handle('backup:restore', async () => {
+    try {
+      if (process.env.MALL_TEST_HOOKS === '1' && process.env.MALL_TEST_RESTORE_DIR) {
+        const result = restoreBackup(process.env.MALL_TEST_RESTORE_DIR)
+        setTimeout(() => {
+          app.relaunch()
+          app.exit(0)
+        }, 500)
+        return { ok: true, data: result }
+      }
+      const win = getWindow()
+      const options = {
+        title: '选择备份文件夹',
+        buttonLabel: '从此备份恢复',
+        properties: ['openDirectory'] as Array<'openDirectory'>,
+      }
+      const picked = win
+        ? await dialog.showOpenDialog(win, options)
+        : await dialog.showOpenDialog(options)
+      if (picked.canceled || !picked.filePaths[0]) return { ok: false, canceled: true }
+      const result = restoreBackup(picked.filePaths[0])
+      setTimeout(() => {
+        app.relaunch()
+        app.exit(0)
+      }, 500)
+      return { ok: true, data: result }
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) }
+    }
   })
 
   ipcMain.handle('settings:get', () => {

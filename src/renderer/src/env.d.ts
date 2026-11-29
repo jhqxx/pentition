@@ -166,6 +166,10 @@ interface Window {
         copyData?: boolean
       }) => Promise<AnyResult>
     }
+    backup: {
+      create: () => Promise<AnyResult<{ path: string; files: number; bytes: number }>>
+      restore: () => Promise<AnyResult<{ path: string; safetyCopy: string }>>
+    }
     app: {
       reveal: (target: 'db' | 'attachments' | 'downloads') => Promise<AnyResult<boolean>>
       meta: () => Promise<AnyResult>

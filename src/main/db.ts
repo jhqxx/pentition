@@ -408,6 +408,18 @@ function conn(): SqliteHandle {
   return db
 }
 
+/** 关闭当前连接；恢复备份前必须调用，否则文件被占用/写入会覆盖失败 */
+export function closeDatabase(): void {
+  if (!db) return
+  db.close()
+  db = null
+}
+
+/** 生成一致性快照到指定文件（用于备份） */
+export function snapshotTo(file: string): void {
+  conn().exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`)
+}
+
 export function now(): string {
   const d = new Date()
   const pad = (n: number) => String(n).padStart(2, '0')
