@@ -1,6 +1,11 @@
 <template>
   <div class="page">
 
+    <div v-if="drilldownText" class="drilldown-bar">
+      <span>报表下钻：{{ drilldownText }}</span>
+      <el-button link type="primary" size="small" @click="clearDrilldown">取消</el-button>
+    </div>
+
     <section class="filters">
       <div class="filter-main">
         <span v-if="!isClue && filter.clue" class="scope-chip">
@@ -1099,11 +1104,52 @@ const filter = reactive({
   clue: '',
   code: '',
   disposeForm: '',
+  disposeMethod: '',
+  state: '',
+  receivedFrom: '',
+  receivedTo: '',
   late: '',
   reportForm: '',
   isCompleted: '',
   keyword: '',
 })
+
+const drilldownText = computed(() => {
+  const parts: string[] = []
+  const method = typeof route.query.method === 'string' ? route.query.method : ''
+  const state = typeof route.query.state === 'string' ? route.query.state : ''
+  const form = typeof route.query.disposeForm === 'string' ? route.query.disposeForm : ''
+  const period = typeof route.query.period === 'string' ? route.query.period : ''
+  if (period) {
+    if (/^\d{4}$/.test(period)) parts.push(`${period} 年`)
+    else if (/^\d{4}-\d{2}$/.test(period)) {
+      const [y, m] = period.split('-')
+      parts.push(`${y} 年 ${Number(m)} 月`)
+    }
+  }
+  if (method) parts.push(`处置方式：${method === '__blank__' ? '未填' : method}`)
+  if (form) parts.push(`处置形态：${form}`)
+  if (state) {
+    const label = { doing: '正在办理', hold: '暂存待查', idle: '未处置', done: '已办结' }[state] ?? state
+    parts.push(`状态：${label}`)
+  }
+  return parts.join(' · ')
+})
+
+function clearDrilldown(): void {
+  const q = { ...route.query }
+  delete q.method
+  delete q.state
+  delete q.period
+  if (q.disposeForm) delete q.disposeForm
+  filter.disposeMethod = ''
+  filter.state = ''
+  filter.receivedFrom = ''
+  filter.receivedTo = ''
+  if (typeof route.query.disposeForm === 'string') filter.disposeForm = ''
+  void router.replace({ path: route.path, query: q })
+  load()
+}
 
 const categoryOptions = ref<Array<{ label: string; value: string }>>([])
 const categoryMap = ref<Record<string, string>>({
@@ -2031,6 +2077,21 @@ function applyRouteFilter(): void {
   filter.parent = convertView.value ? 'any' : typeof route.query.parent === 'string' ? route.query.parent : ''
   filter.convertedOnly = convertView.value
   filter.isCompleted = typeof route.query.completed === 'string' ? route.query.completed : ''
+  filter.disposeMethod = typeof route.query.method === 'string' ? route.query.method : ''
+  if (typeof route.query.disposeForm === 'string') filter.disposeForm = route.query.disposeForm
+  const state = typeof route.query.state === 'string' ? route.query.state : ''
+  filter.state = ['doing', 'hold', 'idle', 'done'].includes(state) ? state : ''
+  filter.receivedFrom = ''
+  filter.receivedTo = ''
+  const period = typeof route.query.period === 'string' ? route.query.period : ''
+  if (/^\d{4}$/.test(period)) {
+    filter.receivedFrom = `${period}-01-01`
+    filter.receivedTo = `${Number(period) + 1}-01-01`
+  } else if (/^\d{4}-\d{2}$/.test(period)) {
+    const [y, m] = period.split('-').map(Number)
+    filter.receivedFrom = `${period}-01`
+    filter.receivedTo = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`
+  }
   loadColWidths()
   loadRatios()
   nextTick(() => relayout())
@@ -2197,6 +2258,18 @@ onMounted(async () => {
   overflow: hidden;
 }
 
+.drilldown-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-sm);
+  background: var(--surface-alt);
+  font-size: 0.75rem;
+  color: var(--ink-2);
+}
 .filters {
   display: flex;
   flex-wrap: wrap;

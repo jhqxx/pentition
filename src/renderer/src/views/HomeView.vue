@@ -28,7 +28,7 @@
       </header>
       <div class="method-wrap">
         <div class="method-grid">
-          <div v-for="(m, i) in methods" :key="m.name" class="method-card">
+          <div v-for="(m, i) in methods" :key="m.name" class="method-card" title="查看对应数据集" @click="openMethod(m.name)">
             <span class="dot" :style="{ background: palette[i % palette.length] }" />
             <span class="m-name">{{ m.name }}</span>
             <b>{{ m.value }}</b>
@@ -46,7 +46,7 @@
 
     <section class="card">
       <header class="card-head">
-        <h2>{{ layerName }}情况</h2>
+        <h2>{{ layerName }}数量分布</h2>
         <span class="card-note">{{ reportMode === 'month' ? '按日排列 · 悬停查看具体数据' : '按月排列 · 悬停查看具体数据' }}</span>
       </header>
       <div class="bars" :class="{ dense: reportMode === 'month' }">
@@ -66,10 +66,21 @@
         <span class="card-note">当前未办结 {{ layer.total - layer.done }} 件</span>
       </header>
       <div class="hand-grid">
-        <div><span>正在办理</span><b>{{ layer.doing }}</b></div>
-        <div><span>暂存待查</span><b>{{ layer.hold }}</b></div>
-        <div><span>未处置</span><b>{{ layer.idle }}</b></div>
-        <div><span>已办结</span><b class="ok">{{ layer.done }}</b></div>
+        <div class="hand-cell" title="查看正在办理的数据集" @click="openState('doing')"><span>正在办理</span><b>{{ layer.doing }}</b></div>
+        <div class="hand-cell" title="查看暂存待查的数据集" @click="openState('hold')"><span>暂存待查</span><b>{{ layer.hold }}</b></div>
+        <div class="hand-cell" title="查看未处置的数据集" @click="openState('idle')"><span>未处置</span><b>{{ layer.idle }}</b></div>
+        <div class="hand-cell" title="查看已办结的数据集" @click="openState('done')"><span>已办结</span><b class="ok">{{ layer.done }}</b></div>
+      </div>
+      <div class="hand-bar">
+        <i
+          v-for="seg in handSegments"
+          :key="seg.key"
+          :style="{ width: `${seg.pct}%`, background: seg.color }"
+          :title="`${seg.label} ${seg.value} 件`"
+        />
+      </div>
+      <div class="hand-legend">
+        <span v-for="seg in handSegments" :key="seg.key"><i :style="{ background: seg.color }" />{{ seg.label }} {{ seg.value }}</span>
       </div>
       <div class="hand-foot">
         <span>总量 <b>{{ layer.total }}</b></span>
@@ -85,11 +96,12 @@
         <span class="card-note">四种形态 · 可多选 · 子字典自动展开</span>
       </header>
       <div class="forms-grid">
-        <div v-for="g in layer.forms" :key="g.name" class="form-group">
+        <div v-for="g in layer.forms" :key="g.name" class="form-group" title="查看对应数据集" @click="openForm(g.name)">
           <div class="fg-head">
             <b>{{ g.name }}</b>
             <span>{{ g.value }} 件次</span>
           </div>
+          <div class="fg-bar"><i :style="{ width: `${pctOf(g.value, layer.total)}%` }" /></div>
           <div class="fg-children">
             <span v-for="c in g.children" :key="c.name" class="fg-chip">{{ c.name }} <b>{{ c.value }}</b></span>
             <span v-if="!g.children.length" class="fg-empty">暂无子项</span>
@@ -107,6 +119,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 
@@ -141,6 +154,7 @@ const emptyLayer = (): ReportLayer => ({
 })
 
 const palette = ['#1f6fb2', '#2f8f83', '#b45309', '#7a5aa8', '#c2410c', '#0e7490', '#4d7c0f', '#9d174d', '#475569', '#a16207']
+const router = useRouter()
 const active = ref<'clue' | 'letter'>('clue')
 const report = ref<Report>({ clue: emptyLayer(), letter: emptyLayer(), months: [], days: [] })
 const reportMode = ref<'year' | 'month'>('year')
@@ -178,6 +192,40 @@ const series = computed(() => {
     }
   })
 })
+const handSegments = computed(() => {
+  const total = Math.max(1, layer.value.total)
+  const rows = [
+    { key: 'doing', label: '正在办理', value: layer.value.doing, color: '#1f6fb2' },
+    { key: 'hold', label: '暂存待查', value: layer.value.hold, color: '#b45309' },
+    { key: 'idle', label: '未处置', value: layer.value.idle, color: '#7a5aa8' },
+    { key: 'done', label: '已办结', value: layer.value.done, color: '#2f8f83' }
+  ]
+  return rows.map((row) => ({ ...row, pct: Math.round((row.value / total) * 1000) / 10 }))
+})
+
+function periodParam(): string {
+  return reportMode.value === 'year' ? String(year.value) : `${year.value}-${String(month.value).padStart(2, '0')}`
+}
+
+function openDataset(query: Record<string, string>): void {
+  void router.push({
+    path: active.value === 'clue' ? '/clues' : '/complaints',
+    query: { ...query, period: periodParam() }
+  })
+}
+
+function openMethod(name: string): void {
+  openDataset({ method: name === '未填' ? '__blank__' : name })
+}
+
+function openState(state: string): void {
+  openDataset({ state })
+}
+
+function openForm(name: string): void {
+  openDataset({ disposeForm: name })
+}
+
 const donutStyle = computed(() => {
   const items = methods.value
     .map((m, i) => ({ ...m, color: palette[i % palette.length] }))
@@ -244,8 +292,9 @@ onBeforeUnmount(() => {
 .home-toolbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 1rem;
+  flex-wrap: wrap;
 }
 .layer-tabs {
   display: flex;
@@ -317,6 +366,8 @@ onBeforeUnmount(() => {
   gap: 0.45rem;
 }
 .method-card {
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   gap: 0.4rem;
@@ -345,6 +396,50 @@ onBeforeUnmount(() => {
   font-size: 0.66rem;
   font-style: normal;
   color: var(--ink-3);
+}
+.method-card:hover,
+.hand-cell:hover,
+.form-group:hover {
+  border-color: var(--harbor);
+  background: var(--surface-alt);
+}
+.hand-bar {
+  display: flex;
+  height: 0.4rem;
+  margin: 0.5rem 0.9rem 0;
+  border-radius: 2px;
+  background: var(--rule);
+  overflow: hidden;
+}
+.hand-bar i { display: block; height: 100%; }
+.hand-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  padding: 0.3rem 0.9rem 0;
+  font-size: 0.64rem;
+  color: var(--ink-3);
+}
+.hand-legend i {
+  display: inline-block;
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-right: 0.2rem;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+.fg-bar {
+  height: 0.22rem;
+  margin-bottom: 0.3rem;
+  border-radius: 2px;
+  background: var(--surface-sunken);
+  overflow: hidden;
+}
+.fg-bar i {
+  display: block;
+  height: 100%;
+  background: var(--harbor);
+  opacity: 0.65;
 }
 .donut-box {
   display: grid;

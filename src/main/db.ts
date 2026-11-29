@@ -46,6 +46,13 @@ export interface ComplaintFilter {
   reportForm?: string
   isCompleted?: string
   disposeForm?: string
+  /** 处置方式（报表卡片下钻）；__blank__ = 未填写 */
+  disposeMethod?: string
+  /** 在手状态：doing / hold / idle / done（报表下钻） */
+  state?: string
+  /** 接收时间范围（报表周期下钻）：>= from，< to */
+  receivedFrom?: string
+  receivedTo?: string
   /** '1' = 只看超期办结 */
   late?: string
   keyword?: string
@@ -650,7 +657,41 @@ function buildComplaintWhere(filter: ComplaintFilter): { where: string; params: 
     clauses.push(dictIn('IsCompleted', '是否办结', filter.isCompleted, 'fic', params))
   }
   if (filter.disposeForm) {
-    clauses.push(dictIn('DisposeForm', '处置形态', filter.disposeForm, 'fdf', params))
+    // DisposeForm 是逗号分隔的多值，必须按 token 匹配；父形态还要带上它的子形态。
+    const formItems = dictValuesOf('处置形态')
+    const parent = formItems.find((item) => item.ItemValue === filter.disposeForm)
+    const names = [filter.disposeForm]
+    if (parent) {
+      names.push(...formItems.filter((item) => item.ParentId === parent.Id).map((item) => item.ItemValue))
+    }
+    const ors = names.map((name, i) => {
+      params[`fdf${i}`] = `%,${name},%`
+      return `(',' || REPLACE(COALESCE(DisposeForm, ''), ' ', '') || ',') LIKE @fdf${i}`
+    })
+    clauses.push(`(${ors.join(' OR ')})`)
+  }
+  if (filter.disposeMethod === '__blank__') {
+    clauses.push("(DisposeMethod IS NULL OR TRIM(DisposeMethod) = '')")
+  } else if (filter.disposeMethod) {
+    clauses.push('DisposeMethod = @fdm')
+    params.fdm = filter.disposeMethod
+  }
+  if (filter.receivedFrom) {
+    clauses.push('ReceiveTime >= @rfrom')
+    params.rfrom = filter.receivedFrom
+  }
+  if (filter.receivedTo) {
+    clauses.push('ReceiveTime < @rto')
+    params.rto = filter.receivedTo
+  }
+  if (filter.state) {
+    const doneExpr = "COALESCE(IsCompleted, '') IN ('是', 'BJ1001')"
+    const holdExpr = "COALESCE(DisposeMethod, '') LIKE '%暂存%'"
+    const idleExpr = `(NOT (${doneExpr}) AND NOT (${holdExpr}) AND (COALESCE(TRIM(DisposeForm), '') = '' OR (COALESCE(TRIM(DisposeTime), '') = '' AND COALESCE(TRIM(DisposeMethod), '') = '')))`
+    if (filter.state === 'done') clauses.push(doneExpr)
+    else if (filter.state === 'hold') clauses.push(`NOT (${doneExpr}) AND ${holdExpr}`)
+    else if (filter.state === 'idle') clauses.push(idleExpr)
+    else if (filter.state === 'doing') clauses.push(`NOT (${doneExpr}) AND NOT (${holdExpr}) AND NOT ${idleExpr}`)
   }
   if (filter.late === '1') {
     clauses.push(`IsLateCompleted = '是'`)
