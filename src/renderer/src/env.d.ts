@@ -140,6 +140,18 @@ interface Window {
       logs: (filter: unknown) => Promise<AnyResult>
       stats: () => Promise<AnyResult>
     }
+    events: {
+      onDictChanged: (
+        callback: (payload: {
+          classId: number
+          className: string
+          itemId: number
+          oldValue: string
+          newValue: string
+          synced: Array<{ table: string; column: string; updated: number }>
+        }) => void,
+      ) => () => void
+    }
     settings: {
       get: () => Promise<AnyResult>
       pick: (kind: 'db' | 'attachments') => Promise<AnyResult>

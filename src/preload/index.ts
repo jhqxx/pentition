@@ -63,6 +63,22 @@ const api = {
     saveItem: (input: unknown) => invoke('dict:item:save', input),
     removeItem: (id: number) => invoke('dict:item:delete', id),
   },
+  events: {
+    onDictChanged: (
+      callback: (payload: {
+        classId: number
+        className: string
+        itemId: number
+        oldValue: string
+        newValue: string
+        synced: Array<{ table: string; column: string; updated: number }>
+      }) => void,
+    ) => {
+      const listener = (_event: unknown, payload: Parameters<typeof callback>[0]) => callback(payload)
+      ipcRenderer.on('dict:changed', listener)
+      return () => ipcRenderer.removeListener('dict:changed', listener)
+    },
+  },
   users: {
     list: (options?: { deleted?: boolean }) => invoke('users:list', options),
     restore: (id: number) => invoke('users:restore', id),

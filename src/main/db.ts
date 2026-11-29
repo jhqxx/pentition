@@ -1787,6 +1787,146 @@ export function deleteDictClass(id: number): void {
   })
 }
 
+type DictSyncTarget = { table: 'Complaint' | 'Clue' | 'ComplaintTarget'; column: string; multi?: boolean }
+
+/** 字典显示值 -> 业务表字段。业务数据存的是 ItemValue，所以改显示值时这里按值同步。 */
+const DICT_SYNC_TARGETS: Record<string, DictSyncTarget[]> = {
+  线索来源: [
+    { table: 'Complaint', column: 'ClueSource' },
+    { table: 'Clue', column: 'ClueSource' },
+  ],
+  职位层级: [
+    { table: 'Complaint', column: 'TargetRank' },
+    { table: 'Clue', column: 'TargetRank' },
+    { table: 'ComplaintTarget', column: 'TargetRank' },
+  ],
+  政治面貌: [
+    { table: 'Complaint', column: 'PoliticalStatus' },
+    { table: 'Clue', column: 'PoliticalStatus' },
+    { table: 'ComplaintTarget', column: 'PoliticalStatus' },
+  ],
+  举报形式: [
+    { table: 'Complaint', column: 'ReportForm' },
+    { table: 'Clue', column: 'ReportForm' },
+  ],
+  分办部室或片区: [
+    { table: 'Complaint', column: 'AssignDept', multi: true },
+    { table: 'Clue', column: 'AssignDept', multi: true },
+  ],
+  承办部室或片区: [
+    { table: 'Complaint', column: 'UndertakeDept', multi: true },
+    { table: 'Clue', column: 'UndertakeDept', multi: true },
+  ],
+  承办形式: [
+    { table: 'Complaint', column: 'UndertakeForm' },
+    { table: 'Clue', column: 'UndertakeForm' },
+  ],
+  处置方式: [
+    { table: 'Complaint', column: 'DisposeMethod' },
+    { table: 'Clue', column: 'DisposeMethod' },
+  ],
+  处置形态: [
+    { table: 'Complaint', column: 'DisposeForm', multi: true },
+    { table: 'Clue', column: 'DisposeForm', multi: true },
+  ],
+  '处置（核实）结果': [
+    { table: 'Complaint', column: 'DisposeResult' },
+    { table: 'Clue', column: 'DisposeResult' },
+  ],
+  是否办结: [
+    { table: 'Complaint', column: 'IsCompleted' },
+    { table: 'Clue', column: 'IsCompleted' },
+  ],
+  是否超期: [
+    { table: 'Complaint', column: 'IsOverdue' },
+    { table: 'Clue', column: 'IsOverdue' },
+  ],
+  领导签批: [
+    { table: 'Complaint', column: 'LeaderApproval' },
+    { table: 'Clue', column: 'LeaderApproval' },
+  ],
+  签批情况: [
+    { table: 'Complaint', column: 'ApprovalStatus' },
+    { table: 'Clue', column: 'ApprovalStatus' },
+  ],
+  信访类别: [
+    { table: 'Complaint', column: 'Category' },
+    { table: 'Clue', column: 'Category' },
+  ],
+  被反映人类型: [
+    { table: 'Complaint', column: 'TargetType' },
+    { table: 'Clue', column: 'TargetType' },
+    { table: 'ComplaintTarget', column: 'TargetType' },
+  ],
+  性别: [
+    { table: 'Complaint', column: 'Gender' },
+    { table: 'Clue', column: 'Gender' },
+    { table: 'ComplaintTarget', column: 'Gender' },
+  ],
+}
+
+export interface DictSyncHit {
+  table: string
+  column: string
+  updated: number
+}
+
+/**
+ * 字典项显示值变化时，同步更新业务数据（仅编辑时调用；新增没有旧值可同步）。
+ * 多值字段按逗号拆分后做“整项相等”替换，避免「第一种形态」误伤「第一形态的子形态」。
+ */
+export function syncDictReferences(
+  className: string,
+  oldValue: string,
+  newValue: string,
+): DictSyncHit[] {
+  const targets = DICT_SYNC_TARGETS[className] ?? []
+  if (!targets.length || !oldValue || oldValue === newValue) return []
+  const c = conn()
+  const hits: DictSyncHit[] = []
+  for (const target of targets) {
+    const { table, column } = target
+    if (target.multi) {
+      const rows = c
+        .prepare(`SELECT rowid AS rid, ${column} AS v FROM ${table} WHERE ${column} LIKE @pattern`)
+        .all({ pattern: `%${oldValue}%` }) as Array<{ rid: number; v: string | null }>
+      if (!rows.length) continue
+      const update = c.prepare(`UPDATE ${table} SET ${column} = @value WHERE rowid = @rid`)
+      let updated = 0
+      for (const row of rows) {
+        const parts = String(row.v ?? '')
+          .split(',')
+          .map((part) => part.trim())
+          .filter(Boolean)
+        let changed = false
+        const next = parts.map((part) => {
+          if (part !== oldValue) return part
+          changed = true
+          return newValue
+        })
+        if (!changed) continue
+        update.run({ value: next.join(','), rid: row.rid })
+        updated += 1
+      }
+      if (updated) hits.push({ table, column, updated })
+      continue
+    }
+    const info = c
+      .prepare(`UPDATE ${table} SET ${column} = @newValue WHERE ${column} = @oldValue`)
+      .run({ newValue, oldValue })
+    const updated = Number(info.changes ?? 0)
+    if (updated) hits.push({ table, column, updated })
+  }
+  return hits
+}
+
+export interface SaveDictItemResult {
+  id: number
+  oldValue: string
+  className: string
+  synced: DictSyncHit[]
+}
+
 export function saveDictItem(input: {
   id?: number
   classId: number
@@ -1795,9 +1935,31 @@ export function saveDictItem(input: {
   itemValue: string
   sortOrder: number
   description: string
-}): number {
+}): SaveDictItemResult {
   const c = conn()
   const time = now()
+  // 业务数据按 ItemValue 关联；同字典下出现重复显示值时，编辑任意一条都无法判断要改哪批数据。
+  const duplicate = c
+    .prepare(
+      `SELECT Id FROM DictionaryItem
+       WHERE ClassId = @classId AND ItemValue = @itemValue AND IsDeleted = 0 AND Id <> @id`,
+    )
+    .get({ classId: input.classId, itemValue: input.itemValue, id: input.id ?? 0 }) as
+    | { Id?: number }
+    | undefined
+  if (duplicate?.Id) {
+    throw new Error('同一字典下已存在相同的显示值；业务数据按显示值关联，请先区分这两个字典项')
+  }
+  const old = input.id
+    ? (c.prepare('SELECT ItemValue FROM DictionaryItem WHERE Id = @id').get({ id: input.id }) as
+        | { ItemValue: string }
+        | undefined)
+    : undefined
+  const classRow = c.prepare('SELECT ClassName FROM DictionaryClass WHERE Id = @id').get({
+    id: input.classId,
+  }) as { ClassName: string } | undefined
+  const className = classRow?.ClassName ?? ''
+
   if (input.id) {
     // node:sqlite 对多余具名参数会直接抛错，更新语句只传它用到的列
     c.prepare(
@@ -1812,7 +1974,11 @@ export function saveDictItem(input: {
       description: input.description,
       time,
     })
-    return input.id
+    let synced: DictSyncHit[] = []
+    if (old && old.ItemValue !== input.itemValue) {
+      synced = syncDictReferences(className, old.ItemValue, input.itemValue)
+    }
+    return { id: input.id, oldValue: old?.ItemValue ?? '', className, synced }
   }
   // 新增语句用不到 id，带上去会被 node:sqlite 当成未知具名参数直接抛错
   const { id: _id, ...rest } = input
@@ -1822,7 +1988,7 @@ export function saveDictItem(input: {
        VALUES (@classId, @parentId, @itemKey, @itemValue, @sortOrder, @description, @time, @time)`,
     )
     .run({ ...rest, time })
-  return Number(info.lastInsertRowid)
+  return { id: Number(info.lastInsertRowid), oldValue: '', className, synced: [] }
 }
 
 export function deleteDictItem(id: number): void {

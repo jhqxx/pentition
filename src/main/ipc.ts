@@ -551,23 +551,36 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
         }
       }
       try {
-        const id = saveDictItem({
+        const result = saveDictItem({
           ...input,
           parentId,
           itemKey: input.itemKey.trim(),
           itemValue: input.itemValue.trim(),
         })
+        const syncedRows = result.synced.reduce((sum, hit) => sum + hit.updated, 0)
         addLog({
           userName: user.username,
           userRealName: user.realName,
           userRole: user.role,
           operationType: input.id ? '修改' : '新增',
           operationModule: '基础字典',
-          operationContent: `${input.id ? '修改' : '新增'}字典项 ${input.itemValue.trim()}`,
-          targetId: String(id),
+          operationContent: `${input.id ? '修改' : '新增'}字典项 ${input.itemValue.trim()}${
+            syncedRows ? `（同步 ${syncedRows} 条业务数据）` : ''
+          }`,
+          targetId: String(result.id),
           ipAddress: localIp(),
         })
-        return ok(id)
+        // 钩子 1：编辑字典显示值时，saveDictItem 已同步业务表；
+        // 钩子 2：通知所有窗口刷新报表/选项，保证新子字典无需重启即可出现。
+        getWindow()?.webContents.send('dict:changed', {
+          classId: input.classId,
+          className: result.className,
+          itemId: result.id,
+          oldValue: result.oldValue,
+          newValue: input.itemValue.trim(),
+          synced: result.synced,
+        })
+        return ok(result)
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
         if (message.includes('UNIQUE')) return fail('同一字典下已存在相同的键值')

@@ -157,7 +157,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 
@@ -263,6 +263,8 @@ async function load(): Promise<void> {
   }
 }
 
+let offDictChanged: (() => void) | null = null
+
 onMounted(async () => {
   const res = await window.api.stats.periods()
   if (res?.ok && res.data) {
@@ -271,7 +273,15 @@ onMounted(async () => {
     if (Number.isFinite(data.defaultYear)) year.value = data.defaultYear
     if (Number.isFinite(data.defaultMonth)) month.value = Math.min(12, Math.max(1, data.defaultMonth))
   }
+  offDictChanged = window.api.events.onDictChanged(() => {
+    void load()
+  })
   await load()
+})
+
+onBeforeUnmount(() => {
+  offDictChanged?.()
+  offDictChanged = null
 })
 </script>
 
