@@ -22,7 +22,7 @@
       <el-table v-loading="loading" :data="filteredRows" border stripe class="users-table">
         <el-table-column prop="Username" label="用户名" min-width="96" />
         <el-table-column prop="RealName" label="姓名" min-width="100" />
-        <el-table-column label="角色" width="84">
+        <el-table-column label="角色" width="100">
           <template #default="{ row }">
             <span class="pill" :class="row.Role === 'Admin' ? 'pill-admin' : 'pill-muted'">
               {{ row.Role === 'Admin' ? '管理员' : '普通用户' }}
@@ -31,14 +31,16 @@
         </el-table-column>
         <el-table-column prop="Department" label="部门" min-width="104" show-overflow-tooltip />
         <el-table-column prop="Phone" label="联系电话" width="120" />
-        <el-table-column prop="Email" label="邮箱" min-width="96" show-overflow-tooltip />
+        <el-table-column prop="Email" label="邮箱" min-width="104" show-overflow-tooltip />
         <el-table-column label="状态" width="64">
           <template #default="{ row }">
             <span :class="['dot', row.IsActive ? 'on' : 'off']" />{{ row.IsActive ? '启用' : '停用' }}
           </template>
         </el-table-column>
-        <el-table-column prop="LastLoginTime" label="最后登录" width="150" class-name="cell-mono">
-          <template #default="{ row }">{{ row.LastLoginTime || '—' }}</template>
+        <el-table-column prop="LastLoginTime" label="最后登录" width="126" class-name="cell-mono">
+          <template #default="{ row }">
+            <span :title="row.LastLoginTime || ''">{{ row.LastLoginTime ? row.LastLoginTime.slice(5, 16) : '—' }}</span>
+          </template>
         </el-table-column>
         <el-table-column label="操作" width="190" fixed="right" class-name="cell-actions">
           <template #default="{ row }">
