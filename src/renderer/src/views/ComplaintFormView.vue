@@ -1,6 +1,10 @@
 <template>
   <div class="page">
     <header ref="headEl" class="page-head" :class="{ stuck }">
+      <div class="head-left">
+        <h1 class="head-title">{{ code ? '编辑' : '新增' }}{{ categoryName }}</h1>
+        <span class="head-sub">{{ code || '尚未保存' }}</span>
+      </div>
       <div class="head-actions">
         <el-button type="primary" :icon="Check" :loading="saving" @click="save">保存</el-button>
         <el-button :icon="Close" @click="goBack">取消</el-button>
@@ -38,7 +42,6 @@
           <el-form-item label="类别">
             <div class="static-field">
               <span class="static-value">{{ categoryName }}</span>
-              <span class="static-hint">由当前页面决定</span>
             </div>
           </el-form-item>
           <el-form-item v-if="!isClue" label="线索编号">
@@ -47,7 +50,12 @@
               class="fill"
               clearable
               filterable
+              remote
+              remote-show-suffix
+              :remote-method="searchClue"
+              :loading="clueLoading"
               placeholder="未归并"
+              no-data-text="没有匹配的线索"
               @change="onParentPicked"
             >
               <el-option
@@ -56,6 +64,9 @@
                 :label="`${item.code} · ${item.name || item.summary}`"
                 :value="item.code"
               />
+              <template #footer>
+                <div class="assign-foot">{{ clueFootText }}</div>
+              </template>
             </el-select>
           </el-form-item>
           <el-form-item label="线索来源">
@@ -77,44 +88,54 @@
 
       <section class="block form-section">
         <div class="block-head">
-          <h2 class="block-title">被反映人信息</h2>
-          <el-button text type="primary" :icon="Plus" @click="addTarget">添加被反映人</el-button>
+          <h2 class="block-title">{{ targetSectionTitle }}</h2>
+          <el-button text type="primary" :icon="Plus" @click="addTarget">{{ addTargetLabel }}</el-button>
         </div>
         <div v-for="(t, i) in targets" :key="t.key" class="target-card">
           <div class="target-head">
-            <span class="target-index">被反映人 {{ i + 1 }}</span>
+            <span class="target-index">{{ targetItemLabel(t, i) }}</span>
             <el-button v-if="targets.length > 1" text type="danger" :icon="Delete" @click="removeTarget(i)">
               删除
             </el-button>
           </div>
           <div class="grid">
-            <el-form-item label="被反映人类型">
+            <el-form-item :label="isUnitTarget(t.TargetType) ? '被反映单位类型' : '被反映人类型'">
               <el-select v-model="t.TargetType" class="fill" @change="onTargetTypeChange(t)">
                 <el-option v-for="o in options.被反映人类型" :key="o.value" :label="o.label" :value="o.value" />
               </el-select>
             </el-form-item>
-            <el-form-item v-if="isUnitTarget(t.TargetType)" label="单位名称">
-              <el-input v-model="t.OrganizationName" />
-            </el-form-item>
-            <el-form-item v-else label="姓名">
-              <el-input v-model="t.TargetName" />
-            </el-form-item>
-            <el-form-item v-if="!isUnitTarget(t.TargetType)" :class="`fi-idcard-${i}`" label="身份证号" required>
-              <el-input
-                v-model="t.IdCard"
-                maxlength="18"
-                placeholder="个人必填，18 位（末位可为 X）"
-                @input="onIdCardInput(t)"
-              />
-            </el-form-item>
-            <el-form-item v-if="isUnitTarget(t.TargetType)" label="法人姓名">
-              <el-input v-model="t.LegalPerson" />
-            </el-form-item>
+            <template v-if="isUnitTarget(t.TargetType)">
+              <el-form-item label="单位名称">
+                <el-input v-model="t.OrganizationName" class="fill" />
+              </el-form-item>
+              <el-form-item label="法人姓名">
+                <el-input v-model="t.LegalPerson" class="fill" />
+              </el-form-item>
+              <el-form-item label="联系方式">
+                <el-input v-model="t.ContactPhone" class="fill" />
+              </el-form-item>
+              <el-form-item label="联系地址" class="span-2">
+                <el-input v-model="t.ContactAddress" class="fill" />
+              </el-form-item>
+            </template>
             <template v-else>
+              <el-form-item label="姓名"><el-input v-model="t.TargetName" class="fill" /></el-form-item>
+              <el-form-item :class="`fi-idcard-${i}`" label="身份证号" required>
+                <el-input
+                  v-model="t.IdCard"
+                  class="fill"
+                  maxlength="18"
+                  placeholder="个人必填，18 位（末位可为 X）"
+                  @input="onIdCardInput(t)"
+                />
+              </el-form-item>
               <el-form-item label="性别">
                 <el-select v-model="t.Gender" class="fill" clearable>
                   <el-option v-for="o in options.性别" :key="o.value" :label="o.label" :value="o.value" />
                 </el-select>
+              </el-form-item>
+              <el-form-item label="出生年月">
+                <el-date-picker v-model="t.BirthDate" type="date" value-format="YYYY-MM-DD" class="fill" />
               </el-form-item>
               <el-form-item label="职级">
                 <el-select v-model="t.TargetRank" class="fill" clearable>
@@ -126,14 +147,22 @@
                   <el-option v-for="o in options.政治面貌" :key="o.value" :label="o.label" :value="o.value" />
                 </el-select>
               </el-form-item>
-              <el-form-item label="出生年月">
-                <el-date-picker v-model="t.BirthDate" type="date" value-format="YYYY-MM-DD" class="fill" />
+              <el-form-item label="工作单位">
+                <el-input v-model="t.OrganizationName" class="fill" />
+              </el-form-item>
+              <el-form-item label="职务">
+                <el-input v-model="t.TargetPost" class="fill" />
+              </el-form-item>
+              <el-form-item label="工作经历">
+                <el-input v-model="t.WorkExperience" class="fill" />
+              </el-form-item>
+              <el-form-item label="联系方式">
+                <el-input v-model="t.ContactPhone" class="fill" />
+              </el-form-item>
+              <el-form-item label="联系地址">
+                <el-input v-model="t.ContactAddress" class="fill" />
               </el-form-item>
             </template>
-            <el-form-item label="单位职务"><el-input v-model="t.TargetPost" /></el-form-item>
-            <el-form-item label="工作经历"><el-input v-model="t.WorkExperience" /></el-form-item>
-            <el-form-item label="联系方式"><el-input v-model="t.ContactPhone" /></el-form-item>
-            <el-form-item label="联系地址"><el-input v-model="t.ContactAddress" /></el-form-item>
           </div>
         </div>
       </section>
@@ -145,6 +174,9 @@
             <el-select v-model="form.ReportForm" class="fill" clearable>
               <el-option v-for="o in options.举报形式" :key="o.value" :label="o.label" :value="o.value" />
             </el-select>
+          </el-form-item>
+          <el-form-item label="问题类型">
+            <el-input v-model="form.ProblemType" class="fill" maxlength="100" placeholder="手工填写" />
           </el-form-item>
           <el-form-item label="举报人姓名"><el-input v-model="form.ReportName" /></el-form-item>
           <el-form-item label="联系电话"><el-input v-model="form.ReportPhone" /></el-form-item>
@@ -190,8 +222,8 @@
               @change="syncDeadlineFromDispose"
             />
           </el-form-item>
-          <el-form-item label="问题类型">
-            <el-input v-model="form.ProblemType" class="fill" maxlength="100" placeholder="手工填写" />
+          <el-form-item label="应办结时间">
+            <el-date-picker v-model="form.Deadline" type="date" value-format="YYYY-MM-DD" class="fill" />
           </el-form-item>
           <el-form-item label="处置方式">
             <el-select v-model="form.DisposeMethod" class="fill" clearable>
@@ -202,9 +234,6 @@
             <el-select v-model="form.DisposeStatus" class="fill" clearable>
               <el-option v-for="o in options.处置方式" :key="o.value" :label="o.label" :value="o.value" />
             </el-select>
-          </el-form-item>
-          <el-form-item label="应办结时间">
-            <el-date-picker v-model="form.Deadline" type="date" value-format="YYYY-MM-DD" class="fill" />
           </el-form-item>
           <el-form-item label="处置进度情况" class="span-progress">
             <el-input
@@ -355,6 +384,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { isUnitTarget } from '@/utils/enums'
+import { useCluePicker } from '@/composables/useCluePicker'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Check, Close, Delete, Download, Plus, Upload } from '@element-plus/icons-vue'
 
@@ -386,6 +416,18 @@ const pageTitle = computed(() => {
   return isNew.value ? `新增${noun}` : `编辑${noun}`
 })
 const categoryName = computed(() => (isClue.value ? '问题线索' : '信访件'))
+const targetSectionTitle = computed(() => {
+  const types = targets.value.map((t) => String(t.TargetType || ''))
+  if (types.length && types.every((x) => isUnitTarget(x))) return '被反映单位信息'
+  if (types.length && types.every((x) => !isUnitTarget(x))) return '被反映人信息'
+  return '被反映对象信息'
+})
+const addTargetLabel = computed(() =>
+  targetSectionTitle.value === '被反映单位信息' ? '添加被反映单位' : '添加被反映人'
+)
+const targetItemLabel = (t: any, i: number) =>
+  `${isUnitTarget(t.TargetType) ? '被反映单位' : '被反映人'} ${i + 1}`
+
 
 const autoOverdue = computed<string>(() => {
   if (form.IsCompleted === '是') return '否'
@@ -398,7 +440,23 @@ const autoOverdue = computed<string>(() => {
   const due = raw ? start : start + days * 86400000
   return due < Date.now() ? '是' : '否'
 })
-const clueChoices = ref<Array<{ code: string; name: string; summary: string }>>([])
+/** 线索编号下拉：默认最近 10 条，输入关键词再检索；已关联的老线索会单独补进列表 */
+const {
+  items: clueChoices,
+  total: clueTotal,
+  keyword: clueKeyword,
+  loading: clueLoading,
+  reset: resetClueChoices,
+  search: searchClue,
+  ensure: ensureClueChoice,
+} = useCluePicker(10)
+const clueFootText = computed(() => {
+  const shown = clueChoices.value.length
+  const all = clueTotal.value
+  if (!shown && !all) return '还没有线索'
+  if (clueKeyword.value) return all > shown ? `找到 ${all} 条，显示前 ${shown} 条` : `找到 ${all} 条`
+  return `最近 ${shown} 条（共 ${all} 条）· 输入关键词检索全部`
+})
 
 
 function onParentPicked(code: string): void {
@@ -848,8 +906,7 @@ onMounted(async () => {
 
   await loadOptions()
   if (!isClue.value) {
-    const res = await window.api.complaints.clueOptions()
-    if (res?.ok) clueChoices.value = res.data
+    await resetClueChoices()
     const fromQuery = route.query.clue
     if (isNew.value && typeof fromQuery === 'string') form.ParentCode = fromQuery
   }
@@ -865,6 +922,8 @@ onMounted(async () => {
     await loadComplaint()
     await loadAttachments()
   }
+  // 老记录挂的线索可能比最近 10 条更早，补进下拉才能显示「编号 · 名字」而不是裸编号
+  if (!isClue.value && form.ParentCode) await ensureClueChoice(String(form.ParentCode))
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('beforeunload', onBeforeUnload)
   onBeforeUnmount(() => {
@@ -980,6 +1039,13 @@ onMounted(async () => {
 .span-3 { grid-column: 1 / -1; }
 
 .fill { width: 100%; }
+.page-head { justify-content: space-between; }
+.head-left { display: flex; align-items: baseline; gap: 0.5rem; min-width: 0; }
+.head-title { margin: 0; font-size: 1rem; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.head-sub { font-size: 0.75rem; color: var(--ink-3); white-space: nowrap; }
+.grid > .el-form-item { min-width: 0; }
+.form :deep(.el-date-editor.el-input) { width: 100%; }
+.span-progress { grid-column: 1 / -1; }
 
 .attach-actions {
   display: flex;
