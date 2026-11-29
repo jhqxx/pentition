@@ -232,7 +232,11 @@
       </template>
       <template v-else>
         <el-table-column type="index" label="序号" :width="cw('序号', 60)" align="center" />
-        <el-table-column prop="OriginalCode" label="信访编号" :width="cw('信访编号', 156)" class-name="cell-mono" />
+        <el-table-column label="信访编号" :width="cw('信访编号', 156)" class-name="cell-mono">
+          <template #default="{ row }">
+            <el-button link type="primary" class="code-link" @click="openDetail(row)">{{ row.OriginalCode }}</el-button>
+          </template>
+        </el-table-column>
         <el-table-column label="被反映人/单位" :min-width="cw('被反映人/单位', 200)">
           <template #default="{ row }">
             <span>{{ targetPrimary(row) }}</span>
@@ -256,10 +260,12 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="操作" :width="cw('操作', 120)" fixed="right" align="left" class-name="cell-actions">
+        <el-table-column label="操作" :width="cw('操作', 156)" fixed="right" align="left" class-name="cell-actions">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openDetail(row)">查看</el-button>
-            <el-button v-if="row.ParentCode" link type="danger" @click="cancelConvert(row)">取消转线索</el-button>
+            <div class="act-line">
+              <el-button link type="primary" @click="openDetail(row)">查看</el-button>
+              <el-button v-if="row.ParentCode" link type="danger" @click="cancelConvert(row)">取消转线索</el-button>
+            </div>
           </template>
         </el-table-column>
       </template>
