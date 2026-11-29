@@ -1097,3 +1097,12 @@ body {
   padding: 0.375rem 0.75rem;
   line-height: 1.4;
 }
+
+/* 线索下拉底部：说清“只显示最近几条 / 检索命中几条”，随下拉一起滚动到底部之外 */
+.assign-foot {
+  padding: 0.375rem 0.75rem;
+  border-top: 1px solid var(--rule);
+  font-size: 0.75rem;
+  color: var(--ink-3);
+  white-space: nowrap;
+}

@@ -645,10 +645,15 @@
       <el-select
         v-model="assignClue"
         filterable
+        remote
+        remote-show-suffix
         clearable
         fit-input-width
+        :remote-method="searchClue"
+        :loading="clueLoading"
         popper-class="assign-select-popper"
         placeholder="搜索编号 / 被反映人 / 摘要"
+        no-data-text="没有匹配的线索"
         class="assign-select"
       >
         <el-option v-for="item in clueChoices" :key="item.code" :label="`${item.code} · ${item.name}`" :value="item.code">
@@ -660,6 +665,9 @@
             <div v-if="item.summary" class="assign-summary">{{ item.summary }}</div>
           </div>
         </el-option>
+        <template #footer>
+          <div class="assign-foot">{{ clueFootText }}</div>
+        </template>
       </el-select>
       <template #footer>
         <div class="assign-footer">
@@ -677,6 +685,7 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { isClueCategory, isCompleted, isOverdue, isUnitTarget } from '@/utils/enums'
+import { useCluePicker } from '@/composables/useCluePicker'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Close, Delete, Document, Download, Edit, MoreFilled, Plus, Printer, RefreshLeft, RefreshRight, Search, Upload } from '@element-plus/icons-vue'
 
@@ -722,7 +731,15 @@ const showRelatedCode = computed(() =>
   rows.value.some((r) => Boolean(r.NewCode || r.CategoryCode)),
 )
 const childCounts = ref<Record<string, number>>({})
-const clueChoices = ref<Array<{ code: string; name: string; summary: string }>>([])
+/** 关联线索下拉：默认最近 10 条，输入关键词再检索 */
+const {
+  items: clueChoices,
+  loading: clueLoading,
+  footText: clueFootText,
+  reset: resetClueChoices,
+  search: searchClue,
+  ensure: ensureClueChoice,
+} = useCluePicker(10)
 const assignVisible = ref(false)
 const assignCodes = ref<string[]>([])
 const assignClue = ref('')
@@ -1264,24 +1281,39 @@ function searchNow(): void {
 
 /** 关键词即输即查（350ms 防抖），不用再按「搜索」 */
 let keywordTimer: number | undefined
+/** 程序化清空关键词时置 true，跳过本次防抖查询（调用方自己会 load） */
+let skipKeywordReload = false
 watch(
   () => filter.keyword,
   () => {
     window.clearTimeout(keywordTimer)
+    if (skipKeywordReload) {
+      skipKeywordReload = false
+      return
+    }
     keywordTimer = window.setTimeout(() => reload(), 350)
   }
 )
 
-function reset(): void {
+/** 清空检索条件（只清筛选栏，路由 query 决定的条件由 applyRouteFilter 处理） */
+function clearFilters(): void {
+  window.clearTimeout(keywordTimer)
   filter.tab = 'all'
-  filter.parent = convertView.value ? 'any' : ''
-  filter.convertedOnly = convertView.value
   filter.disposeForm = ''
   filter.late = ''
   filter.reportForm = ''
   filter.isCompleted = ''
-  filter.keyword = ''
+  if (filter.keyword) {
+    skipKeywordReload = true
+    filter.keyword = ''
+  }
   page.value = 1
+}
+
+function reset(): void {
+  clearFilters()
+  filter.parent = convertView.value ? 'any' : ''
+  filter.convertedOnly = convertView.value
   load()
 }
 
@@ -1391,17 +1423,17 @@ async function cancelConvert(row: Row): Promise<void> {
 async function openAssign(row: Row): Promise<void> {
   assignCodes.value = row ? [String(row.OriginalCode)] : selection.value.map((item) => String(item.OriginalCode))
   if (!assignCodes.value.length) return
-  if (!clueChoices.value.length) {
-    const res = await window.api.complaints.clueOptions()
-    if (res?.ok) clueChoices.value = res.data
-  }
   assignExisting.value = (row?.ParentCode as string) ?? ''
   assignClue.value = assignExisting.value
+  // 每次打开都回到「最近 10 条」，再补上已关联的那条（可能更早，不在默认列表里）
+  await resetClueChoices()
+  if (assignExisting.value) await ensureClueChoice(assignExisting.value)
   assignVisible.value = true
 }
 
 async function confirmAssign(): Promise<void> {
-  const res = await window.api.complaints.assign({ codes: assignCodes.value, clueCode: assignClue.value })
+  // 传 IPC 前必须转成普通数组：Vue 的响应式代理无法结构化克隆，会抛 "An object could not be cloned"
+  const res = await window.api.complaints.assign({ codes: [...assignCodes.value], clueCode: assignClue.value || null })
   if (!res?.ok) {
     ElMessage.error(res?.error ?? '关联失败')
     return
@@ -1412,7 +1444,7 @@ async function confirmAssign(): Promise<void> {
 }
 
 async function detachAssign(): Promise<void> {
-  const res = await window.api.complaints.assign({ codes: assignCodes.value, clueCode: null })
+  const res = await window.api.complaints.assign({ codes: [...assignCodes.value], clueCode: null })
   if (!res?.ok) {
     ElMessage.error(res?.error ?? '移出失败')
     return
@@ -1973,8 +2005,24 @@ function shortTime(value: string | null): string {
   return String(value).slice(0, 19)
 }
 
-/** 导航入口通过 query 带条件：parent=any（信访转线索，展示全部信访件）、completed=否/是（未完结/已完结） */
+/**
+ * 导航入口通过 query 带条件：parent=any（信访转线索，展示全部信访件）、completed=否/是（未完结/已完结）。
+ *
+ * 信访（/complaints）与线索（/clues）指向同一个列表组件，路由切换时 Vue 会复用组件实例，
+ * 组件里的 filter / 分页 / 勾选都是同一份状态。切模块时必须整体清空，否则信访里的
+ * 关键词、处置形态、办结时效会被带进线索列表。
+ */
+let activeKind: 'letter' | 'clue' | null = null
+
 function applyRouteFilter(): void {
+  const kind = isClue.value ? 'clue' : 'letter'
+  if (activeKind && activeKind !== kind) {
+    clearFilters()
+    clearSelection()
+    // reserve-selection 的缓存只能靠重建表格清掉
+    tableKey.value += 1
+  }
+  activeKind = kind
   filter.deleted = route.query.deleted === '1'
   filter.clue = typeof route.query.clue === 'string' ? route.query.clue : ''
   filter.code = typeof route.query.code === 'string' ? route.query.code : ''

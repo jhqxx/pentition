@@ -443,20 +443,12 @@ const autoOverdue = computed<string>(() => {
 /** 线索编号下拉：默认最近 10 条，输入关键词再检索；已关联的老线索会单独补进列表 */
 const {
   items: clueChoices,
-  total: clueTotal,
-  keyword: clueKeyword,
   loading: clueLoading,
+  footText: clueFootText,
   reset: resetClueChoices,
   search: searchClue,
   ensure: ensureClueChoice,
 } = useCluePicker(10)
-const clueFootText = computed(() => {
-  const shown = clueChoices.value.length
-  const all = clueTotal.value
-  if (!shown && !all) return '还没有线索'
-  if (clueKeyword.value) return all > shown ? `找到 ${all} 条，显示前 ${shown} 条` : `找到 ${all} 条`
-  return `最近 ${shown} 条（共 ${all} 条）· 输入关键词检索全部`
-})
 
 
 function onParentPicked(code: string): void {
