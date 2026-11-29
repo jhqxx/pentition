@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { hashPassword, isHashed, verifyPassword } from './password'
 import { openDatabase, type DriverName, type SqliteHandle } from './sqlite-driver'
+import type { StatsRange } from '../shared/stats'
 import { COMPLAINT_TABLE_DDL, TARGET_FIELDS, createComplaintAllView, createSchema, seedIfEmpty } from './schema'
 
 export interface SessionUser {
@@ -736,18 +737,57 @@ function childCounts(rows: ComplaintRow[]): Record<string, number> {
   return map
 }
 
-/** 线索下拉（归并信访件时选主单） */
-export function clueOptions(): Array<{ code: string; name: string; summary: string }> {
+export interface ClueOption {
+  code: string
+  name: string
+  summary: string
+}
+
+export interface ClueOptionQuery {
+  /** 关键词：编号 / 被反映人 / 单位 / 问题摘要 */
+  keyword?: string
+  /** 最多返回几条，默认最近 10 条 */
+  limit?: number
+}
+
+/**
+ * 线索下拉（归并信访件时选主单）。
+ *
+ * 默认只给最近 10 条：线索台账上百条时，全量塞进下拉既慢又难挑。
+ * 传 keyword 时按编号 / 被反映人 / 单位 / 摘要检索全部线索，
+ * 被反映人还要连子表一起找——多人线索的主表只留第一个人的名字。
+ */
+export function clueOptions(query: ClueOptionQuery = {}): { items: ClueOption[]; total: number } {
+  const keyword = String(query.keyword ?? '').trim()
+  const limit = Math.max(1, Math.min(200, Math.round(Number(query.limit) || 10)))
+  const params: Record<string, string | number> = { key: '0', value: dictValueOf('信访类别', '0') }
+  const clauses = ['c.IsDeleted = 0', 'c.Category IN (@key, @value)']
+  if (keyword) {
+    clauses.push(
+      `(c.OriginalCode LIKE @kw OR c.NewCode LIKE @kw OR c.TargetName LIKE @kw
+        OR c.OrganizationName LIKE @kw OR c.ProblemSummary LIKE @kw
+        OR EXISTS (SELECT 1 FROM ComplaintTarget t WHERE t.RecordCode = c.OriginalCode
+          AND (t.TargetName LIKE @kw OR t.OrganizationName LIKE @kw)))`,
+    )
+    params.kw = `%${keyword}%`
+  }
+  const where = `WHERE ${clauses.join(' AND ')}`
+  const total = Number(
+    (conn().prepare(`SELECT COUNT(*) AS n FROM ComplaintAll c ${where}`).get(params) as { n: number }).n ?? 0,
+  )
   const rows = conn()
     .prepare(
-      `SELECT OriginalCode, TargetName, OrganizationName, ProblemSummary FROM ComplaintAll WHERE Category IN (@key, @value) ORDER BY ReceiveTime DESC, Id DESC LIMIT 500`,
+      `SELECT c.OriginalCode, c.TargetName, c.OrganizationName, c.ProblemSummary FROM ComplaintAll c ${where} ORDER BY c.ReceiveTime DESC, c.Id DESC LIMIT @limit`,
     )
-    .all({ key: '0', value: dictValueOf('信访类别', '0') }) as unknown as Array<Record<string, string | null>>
-  return rows.map((row) => ({
-    code: String(row.OriginalCode),
-    name: String(row.TargetName || row.OrganizationName || '未填写被反映人'),
-    summary: String(row.ProblemSummary || ''),
-  }))
+    .all({ ...params, limit }) as unknown as Array<Record<string, string | null>>
+  return {
+    total,
+    items: rows.map((row) => ({
+      code: String(row.OriginalCode),
+      name: String(row.TargetName || row.OrganizationName || '未填写被反映人'),
+      summary: String(row.ProblemSummary || ''),
+    })),
+  }
 }
 
 /** 线索名下的信访件 */
@@ -1310,17 +1350,56 @@ export interface StatsOverview {
   unconverted: number
 }
 
-export function overviewStats(): StatsOverview {
-  const all = conn().prepare('SELECT * FROM ComplaintAll WHERE IsDeleted = 0').all() as unknown as ComplaintRow[]
-  const xs = all.filter((r) => dictIs('信访类别', r.Category, '0'))
-  const count = (rows: ComplaintRow[], fn: (r: ComplaintRow) => boolean) => rows.filter(fn).length
+type Period = { start: number; end: number; prefix: string }
+
+/** 把「年 / 月」换算成 [起, 止) 时间戳与接收时间前缀；all 返回 null 表示不过滤 */
+function periodOf(range?: StatsRange | null): Period | null {
+  if (!range || range.mode === 'all') return null
+  const year = Math.trunc(Number(range.year))
+  if (!Number.isFinite(year) || year < 1900 || year > 2999) return null
+  if (range.mode === 'year') {
+    return {
+      start: new Date(year, 0, 1).getTime(),
+      end: new Date(year + 1, 0, 1).getTime(),
+      prefix: `${year}-`,
+    }
+  }
+  const month = Math.min(12, Math.max(1, Math.trunc(Number(range.month))))
+  return {
+    start: new Date(year, month - 1, 1).getTime(),
+    end: new Date(year, month, 1).getTime(),
+    prefix: `${year}-${String(month).padStart(2, '0')}-`,
+  }
+}
+
+/** 记录是否落在统计时段内（按接收时间）；all 不过滤 */
+function inPeriod(row: ComplaintRow, period: Period | null): boolean {
+  if (!period) return true
+  const raw = String(row.ReceiveTime ?? '').trim()
+  if (!raw) return false
+  const t = new Date(raw.replace(' ', 'T')).getTime()
+  return Number.isFinite(t) && t >= period.start && t < period.end
+}
+
+/** 上一个同长度时段：年 → 去年，月 → 上月；用于同比 / 环比 */
+function previousRange(range?: StatsRange | null): StatsRange | null {
+  if (!range || range.mode === 'all') return null
+  if (range.mode === 'year') return { mode: 'year', year: range.year - 1 }
+  return range.month === 1
+    ? { mode: 'month', year: range.year - 1, month: 12 }
+    : { mode: 'month', year: range.year, month: range.month - 1 }
+}
+
+function computeOverview(rows: ComplaintRow[]): StatsOverview {
+  const xs = rows.filter((r) => dictIs('信访类别', r.Category, '0'))
+  const count = (list: ComplaintRow[], fn: (r: ComplaintRow) => boolean) => list.filter(fn).length
   const xsTotal = xs.length
   const completed = count(xs, (r) => dictIs('是否办结', r.IsCompleted, 'BJ1001'))
   const cfg = readSettings()
   const overdue = count(xs, (r) => overdueOf(r, cfg.letterSlaDays, cfg.clueSlaDays))
-  const letters = all.filter((r) => dictIs('信访类别', r.Category, '1'))
+  const letters = rows.filter((r) => dictIs('信访类别', r.Category, '1'))
   return {
-    xfTotal: count(all, (r) => dictIs('信访类别', r.Category, '1')),
+    xfTotal: count(rows, (r) => dictIs('信访类别', r.Category, '1')),
     xsTotal,
     pending: count(xs, (r) => String(r.DisposeForm ?? '') === '0'),
     processing: count(xs, (r) => dictIs('是否办结', r.IsCompleted, 'BJ1002')),
@@ -1329,9 +1408,25 @@ export function overviewStats(): StatsOverview {
     overdue,
     overdueRate: xsTotal ? Math.round((overdue / xsTotal) * 10000) / 100 : 0,
     completionRate: xsTotal ? Math.round((completed / xsTotal) * 10000) / 100 : 0,
-    reportCount: count(all, (r) => dictIs('举报形式', r.ReportForm, 'JB1001')),
-    accusationCount: count(all, (r) => dictIs('举报形式', r.ReportForm, 'JB1002')),
+    reportCount: count(rows, (r) => dictIs('举报形式', r.ReportForm, 'JB1001')),
+    accusationCount: count(rows, (r) => dictIs('举报形式', r.ReportForm, 'JB1002')),
     unconverted: count(letters, (r) => !String(r.ParentCode ?? '').trim()),
+  }
+}
+
+export interface StatsOverviewResult extends StatsOverview {
+  /** 上一时段（去年 / 上月）同口径数据；没有可比时段时为 null */
+  previous: StatsOverview | null
+}
+
+export function overviewStats(range?: StatsRange | null): StatsOverviewResult {
+  const all = conn().prepare('SELECT * FROM ComplaintAll WHERE IsDeleted = 0').all() as unknown as ComplaintRow[]
+  const period = periodOf(range)
+  const prevRange = previousRange(range)
+  const prevPeriod = periodOf(prevRange)
+  return {
+    ...computeOverview(all.filter((r) => inPeriod(r, period))),
+    previous: prevRange ? computeOverview(all.filter((r) => inPeriod(r, prevPeriod))) : null,
   }
 }
 
@@ -1347,9 +1442,11 @@ export interface DashboardExtra {
 }
 
 /** 首页可视化补充统计：状态构成、办理时长、主办人、日历热力、被反映人构成、转化漏斗、来源×形态矩阵 */
-export function dashboardStats(): DashboardExtra {
+export function dashboardStats(range?: StatsRange | null): DashboardExtra {
   const cfg = readSettings()
-  const all = conn().prepare('SELECT * FROM ComplaintAll WHERE IsDeleted = 0').all() as unknown as ComplaintRow[]
+  const period = periodOf(range)
+  const rows = conn().prepare('SELECT * FROM ComplaintAll WHERE IsDeleted = 0').all() as unknown as ComplaintRow[]
+  const all = period ? rows.filter((r) => inPeriod(r, period)) : rows
   const day = 86400000
   const nowMs = Date.now()
   const eff = (r: ComplaintRow): number | null => {
@@ -1404,17 +1501,26 @@ export function dashboardStats(): DashboardExtra {
     .sort((a, b) => b.value - a.value)
     .slice(0, 6)
 
+  // 日历热力：年报看整年 12 个月，月报只看所选月份，未选范围看近 12 个月
+  const months: Array<{ year: number; month: number }> = []
+  if (range?.mode === 'year') {
+    for (let m = 0; m < 12; m += 1) months.push({ year: range.year, month: m })
+  } else if (range?.mode === 'month') {
+    months.push({ year: range.year, month: range.month - 1 })
+  } else {
+    const base = new Date()
+    for (let i = 11; i >= 0; i -= 1) {
+      const d = new Date(base.getFullYear(), base.getMonth() - i, 1)
+      months.push({ year: d.getFullYear(), month: d.getMonth() })
+    }
+  }
   const heatmap: Array<{ month: string; days: number[] }> = []
-  const base = new Date()
-  for (let i = 11; i >= 0; i -= 1) {
-    const first = new Date(base.getFullYear(), base.getMonth() - i, 1)
-    const y = first.getFullYear()
-    const m = first.getMonth()
+  for (const { year: y, month: m } of months) {
     const total = new Date(y, m + 1, 0).getDate()
     const days = new Array<number>(total).fill(0)
     for (const r of all) {
       if (!r.ReceiveTime) continue
-      const d = new Date(r.ReceiveTime)
+      const d = new Date(String(r.ReceiveTime).replace(' ', 'T'))
       if (d.getFullYear() !== y || d.getMonth() !== m) continue
       const idx = d.getDate() - 1
       if (idx >= 0 && idx < total) days[idx] += 1
@@ -1422,9 +1528,16 @@ export function dashboardStats(): DashboardExtra {
     heatmap.push({ month: `${y}年${m + 1}月`, days })
   }
 
+  // 被反映人按人次统计（一人一条），同样跟随时段筛选
+  const targetCount = (like: string): number => {
+    if (!period) {
+      return Number((conn().prepare("SELECT COUNT(*) AS n FROM ComplaintTarget WHERE TargetType LIKE @like AND RecordCode IN (SELECT OriginalCode FROM ComplaintAll WHERE IsDeleted = 0)").get({ like: `%${like}%` }) as { n: number }).n)
+    }
+    return Number((conn().prepare("SELECT COUNT(*) AS n FROM ComplaintTarget WHERE TargetType LIKE @like AND RecordCode IN (SELECT OriginalCode FROM ComplaintAll WHERE IsDeleted = 0 AND ReceiveTime LIKE @prefix)").get({ like: `%${like}%`, prefix: `${period.prefix}%` }) as { n: number }).n)
+  }
   const targetMix = [
-    { name: '个人', value: Number((conn().prepare("SELECT COUNT(*) AS n FROM ComplaintTarget WHERE TargetType LIKE '%个人%' AND RecordCode IN (SELECT OriginalCode FROM ComplaintAll WHERE IsDeleted = 0)").get() as { n: number }).n) },
-    { name: '单位', value: Number((conn().prepare("SELECT COUNT(*) AS n FROM ComplaintTarget WHERE TargetType LIKE '%单位%' AND RecordCode IN (SELECT OriginalCode FROM ComplaintAll WHERE IsDeleted = 0)").get() as { n: number }).n) }
+    { name: '个人', value: targetCount('个人') },
+    { name: '单位', value: targetCount('单位') }
   ]
 
   const letters = all.filter((r) => String(r.Category ?? '').includes('信访'))
@@ -1465,42 +1578,68 @@ export function dashboardStats(): DashboardExtra {
   return { statusMix, durationBuckets, handlers, heatmap, targetMix, funnel, matrix: { sources, forms, values }, monthlyRate }
 }
 
-export function monthlyStats(): Array<{
+export interface MonthlyPoint {
+  /** 悬浮提示 / 表格里的完整名称：2026年1月、2026年11月3日 */
   monthName: string
+  /** 图表横轴的短标签：1月、11/3 */
+  label: string
   count: number
   completedCount: number
   overdueCount: number
   completionRate: number
-}> {
+}
+
+/** 趋势数据：年报按月给 12 个点，月报按天给整月，未选范围给近 12 个月 */
+export function monthlyStats(range?: StatsRange | null): MonthlyPoint[] {
   const cfg = readSettings()
   const all = conn().prepare('SELECT * FROM ComplaintAll WHERE IsDeleted = 0').all() as unknown as ComplaintRow[]
-  const out: Array<{
-    monthName: string
-    count: number
-    completedCount: number
-    overdueCount: number
-    completionRate: number
-  }> = []
-  const base = new Date()
-  for (let i = 11; i >= 0; i -= 1) {
-    const d = new Date(base.getFullYear(), base.getMonth() - i, 1)
-    const prefix = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+  const out: MonthlyPoint[] = []
+  const push = (label: string, title: string, prefix: string): void => {
     const rows = all.filter((r) => String(r.ReceiveTime ?? '').startsWith(prefix))
     const completedCount = rows.filter((r) => dictIs('是否办结', r.IsCompleted, 'BJ1001')).length
     out.push({
-      monthName: `${d.getFullYear()}年${d.getMonth() + 1}月`,
+      monthName: title,
+      label,
       count: rows.length,
       completedCount,
       overdueCount: rows.filter((r) => overdueOf(r, cfg.letterSlaDays, cfg.clueSlaDays)).length,
       completionRate: rows.length ? Math.round((completedCount / rows.length) * 1000) / 10 : 0,
     })
   }
+  if (range?.mode === 'year') {
+    for (let m = 1; m <= 12; m += 1) {
+      const mm = String(m).padStart(2, '0')
+      push(`${m}月`, `${range.year}年${m}月`, `${range.year}-${mm}-`)
+    }
+    return out
+  }
+  if (range?.mode === 'month') {
+    const month = Math.min(12, Math.max(1, Math.trunc(range.month)))
+    const mm = String(month).padStart(2, '0')
+    const days = new Date(range.year, month, 0).getDate()
+    for (let d = 1; d <= days; d += 1) {
+      const dd = String(d).padStart(2, '0')
+      push(`${month}/${d}`, `${range.year}年${month}月${d}日`, `${range.year}-${mm}-${dd}`)
+    }
+    return out
+  }
+  const base = new Date()
+  for (let i = 11; i >= 0; i -= 1) {
+    const d = new Date(base.getFullYear(), base.getMonth() - i, 1)
+    const y = d.getFullYear()
+    const m = d.getMonth() + 1
+    push(`${y}/${m}`, `${y}年${m}月`, `${y}-${String(m).padStart(2, '0')}-`)
+  }
   return out
 }
 
-export function groupStats(field: 'ClueSource' | 'DisposeForm' | 'UndertakeDept') {
+export function groupStats(
+  field: 'ClueSource' | 'DisposeForm' | 'UndertakeDept',
+  range?: StatsRange | null,
+) {
+  const period = periodOf(range)
   const all = conn().prepare('SELECT * FROM ComplaintAll WHERE IsDeleted = 0').all() as unknown as ComplaintRow[]
-  const xs = all.filter((r) => dictIs('信访类别', r.Category, '0'))
+  const xs = all.filter((r) => dictIs('信访类别', r.Category, '0') && inPeriod(r, period))
   const map = new Map<string, number>()
   for (const row of xs) {
     const key = String(row[field] ?? '')
@@ -1516,6 +1655,34 @@ export function groupStats(field: 'ClueSource' | 'DisposeForm' | 'UndertakeDept'
       percentage: xs.length ? Math.round((count / xs.length) * 1000) / 10 : 0,
     }))
     .sort((a, b) => b.count - a.count)
+}
+
+export interface PeriodOptions {
+  /** 有数据的年份（倒序），并补上当前年份 */
+  years: number[]
+  defaultYear: number
+  defaultMonth: number
+}
+
+/** 时间选择器可选项：按接收时间的年份分布，默认落在有数据的最近一年 */
+export function periodOptions(): PeriodOptions {
+  const rows = conn()
+    .prepare("SELECT DISTINCT substr(ReceiveTime, 1, 4) AS y FROM ComplaintAll WHERE IsDeleted = 0 AND ReceiveTime <> '' ORDER BY y")
+    .all() as Array<{ y: string }>
+  const now = new Date()
+  const years = new Set<number>()
+  for (const row of rows) {
+    const y = Number(row.y)
+    if (Number.isFinite(y) && y > 1900) years.add(y)
+  }
+  years.add(now.getFullYear())
+  const sorted = [...years].sort((a, b) => b - a)
+  const defaultYear = sorted.includes(now.getFullYear()) ? now.getFullYear() : sorted[0]
+  return {
+    years: sorted,
+    defaultYear,
+    defaultMonth: defaultYear === now.getFullYear() ? now.getMonth() + 1 : 12,
+  }
 }
 
 export function listDictClasses(): DictClassRow[] {

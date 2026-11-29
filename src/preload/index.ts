@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import type { StatsRange } from '../shared/stats'
 
-const invoke = (channel: string, payload?: unknown) => ipcRenderer.invoke(channel, payload)
+const invoke = (channel: string, ...payload: unknown[]) => ipcRenderer.invoke(channel, ...payload)
 
 const api = {
   win: {
@@ -36,7 +37,7 @@ const api = {
     handle: (data: Record<string, unknown>) => invoke('complaint:handle', { data }),
     remove: (codes: string[]) => invoke('complaint:delete', codes),
     restore: (codes: string[]) => invoke('complaint:restore', codes),
-    clueOptions: () => invoke('complaint:clueOptions'),
+    clueOptions: (query?: { keyword?: string; limit?: number }) => invoke('complaint:clueOptions', query),
     letters: (clueCode: string) => invoke('complaint:letters', clueCode),
     assign: (payload: { codes: string[]; clueCode: string | null }) => invoke('complaint:assign', payload),
     importExcel: () => invoke('import:complaints'),
@@ -74,10 +75,12 @@ const api = {
     facets: () => invoke('logs:facets'),
   },
   stats: {
-    overview: () => invoke('stats:overview'),
-    monthly: () => invoke('stats:monthly'),
-    dashboard: () => invoke('stats:dashboard'),
-    groups: (field: 'ClueSource' | 'DisposeForm' | 'UndertakeDept') => invoke('stats:groups', field),
+    overview: (range?: StatsRange) => invoke('stats:overview', range),
+    monthly: (range?: StatsRange) => invoke('stats:monthly', range),
+    dashboard: (range?: StatsRange) => invoke('stats:dashboard', range),
+    groups: (field: 'ClueSource' | 'DisposeForm' | 'UndertakeDept', range?: StatsRange) =>
+      invoke('stats:groups', field, range),
+    periods: () => invoke('stats:periods'),
   },
   exports: {
     columns: () => invoke('export:columns'),

@@ -8,6 +8,12 @@ declare module '*.vue' {
 
 type AnyResult<T = any> = { ok: boolean; data?: T; error?: string; [key: string]: any }
 
+/** 首页统计时间范围：年报 / 月报；all 表示近 12 个月 */
+type StatsRange =
+  | { mode: 'all' }
+  | { mode: 'year'; year: number }
+  | { mode: 'month'; year: number; month: number }
+
 interface Window {
   api: {
     win: {
@@ -66,7 +72,9 @@ interface Window {
       handle: (data: Record<string, unknown>) => Promise<AnyResult>
       remove: (codes: string[]) => Promise<AnyResult>
       restore: (codes: string[]) => Promise<AnyResult>
-      clueOptions: () => Promise<AnyResult>
+      clueOptions: (query?: { keyword?: string; limit?: number }) => Promise<
+        AnyResult<{ items: Array<{ code: string; name: string; summary: string }>; total: number }>
+      >
       letters: (clueCode: string) => Promise<AnyResult>
       assign: (payload: { codes: string[]; clueCode: string | null }) => Promise<AnyResult>
       importExcel: () => Promise<AnyResult>
@@ -104,12 +112,14 @@ interface Window {
       facets: () => Promise<AnyResult>
     }
     stats: {
-      overview: () => Promise<AnyResult>
-      monthly: () => Promise<AnyResult>
-      dashboard: () => Promise<AnyResult>
-      groups: (field: 'ClueSource' | 'DisposeForm' | 'UndertakeDept') => Promise<AnyResult>
+      overview: (range?: StatsRange) => Promise<AnyResult>
+      monthly: (range?: StatsRange) => Promise<AnyResult>
+      dashboard: (range?: StatsRange) => Promise<AnyResult>
+      groups: (field: 'ClueSource' | 'DisposeForm' | 'UndertakeDept', range?: StatsRange) => Promise<AnyResult>
+      periods: () => Promise<AnyResult<{ years: number[]; defaultYear: number; defaultMonth: number }>>
     }
     exports: {
+      home: () => Promise<AnyResult>
       columns: () => Promise<
         AnyResult<{ columns: string[]; groups: Array<{ title: string; columns: string[] }> }>
       >
@@ -128,7 +138,6 @@ interface Window {
       ) => Promise<AnyResult>
       logs: (filter: unknown) => Promise<AnyResult>
       stats: () => Promise<AnyResult>
-      home: () => Promise<AnyResult<string>>
     }
     settings: {
       get: () => Promise<AnyResult>

@@ -7,11 +7,21 @@
           <el-radio-button label="clue">线索</el-radio-button>
           <el-radio-button label="xf">信访</el-radio-button>
         </el-radio-group>
-        <span class="toolbar-meta">数据更新于 {{ updatedAt }}</span>
+        <span class="scope-sep" aria-hidden="true" />
+        <el-radio-group v-model="reportMode" size="small" @change="load">
+          <el-radio-button label="year">年报</el-radio-button>
+          <el-radio-button label="month">月报</el-radio-button>
+        </el-radio-group>
+        <el-select v-model="year" size="small" class="period-select" @change="load">
+          <el-option v-for="y in years" :key="y" :label="`${y} 年`" :value="y" />
+        </el-select>
+        <el-select v-if="reportMode === 'month'" v-model="month" size="small" class="period-select" @change="load">
+          <el-option v-for="m in 12" :key="m" :label="`${m} 月`" :value="m" />
+        </el-select>
+        <span class="toolbar-meta">{{ periodText }} · 数据更新于 {{ updatedAt }}</span>
       </div>
       <span class="filter-actions">
         <el-button :icon="Refresh" @click="load">刷新</el-button>
-        <el-button :icon="Download" @click="exportReport">导出报表</el-button>
       </span>
     </div>
 
@@ -26,7 +36,7 @@
         <span class="kpi-label">{{ k.label }}</span>
         <strong class="kpi-value">
           {{ shown[k.key] ?? 0 }}<em v-if="k.suffix">{{ k.suffix }}</em>
-          <i v-if="k.delta" class="delta" :class="{ dn: k.deltaDown }">{{ k.delta }}</i>
+          <i v-if="k.delta" class="delta" :class="{ dn: k.deltaDown }" :title="k.deltaTitle">{{ k.delta }}</i>
         </strong>
         <span class="kpi-note">{{ k.note }}</span>
       </article>
@@ -40,12 +50,12 @@
             <span><i style="background: var(--harbor)" />接收</span>
             <span><i style="background: #2f8f83" />办结</span>
             <span><i style="background: #b45309" />超期</span>
-            <span class="legend-note">单位：件 / 月</span>
+            <span class="legend-note">{{ periodText }} · 单位：{{ trendUnit }}</span>
           </div>
         </header>
         <div class="chart-body">
           <ChartSlot :empty="monthly.every((m) => !m.count && !m.completedCount && !m.overdueCount)">
-            <TrendChart :labels="trendLabels" :series="trendSeries" />
+            <TrendChart :labels="trendLabels" :tips="trendTips" :series="trendSeries" />
           </ChartSlot>
         </div>
       </article>
@@ -129,7 +139,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Download, Refresh } from '@element-plus/icons-vue'
+import { Refresh } from '@element-plus/icons-vue'
 import ChartSlot from '../components/charts/ChartSlot.vue'
 import TrendChart from '../components/charts/TrendChart.vue'
 import DonutChart from '../components/charts/DonutChart.vue'
@@ -147,17 +157,29 @@ type Overview = {
   reportCount: number
   accusationCount: number
   unconverted: number
+  /** 上一时段（去年 / 上月）同口径数据 */
+  previous?: Overview | null
 }
 type GroupRow = { key: string; name: string; count: number; percentage: number }
-type MonthRow = {
+type MonthlyPoint = {
+  /** 悬浮提示用的完整名称：2026年1月、2026年11月3日 */
   monthName: string
+  /** 横轴短标签：1月、11/3 */
+  label: string
   count: number
   completedCount: number
   overdueCount: number
   completionRate: number
 }
+type PeriodOptions = { years: number[]; defaultYear: number; defaultMonth: number }
+type Delta = { text: string; down: boolean; title: string }
 
 const scope = ref<'all' | 'clue' | 'xf'>('all')
+const reportMode = ref<'year' | 'month'>('year')
+const years = ref<number[]>([new Date().getFullYear()])
+const year = ref(new Date().getFullYear())
+const month = ref(new Date().getMonth() + 1)
+
 const overview = ref<Overview>({
   xfTotal: 0,
   xsTotal: 0,
@@ -170,7 +192,7 @@ const overview = ref<Overview>({
   accusationCount: 0,
   unconverted: 0
 })
-const monthly = ref<MonthRow[]>([])
+const monthly = ref<MonthlyPoint[]>([])
 const clueSources = ref<GroupRow[]>([])
 const disposeForms = ref<GroupRow[]>([])
 const depts = ref<GroupRow[]>([])
@@ -178,6 +200,16 @@ const depts = ref<GroupRow[]>([])
 type Extra = { statusMix: Array<{ name: string; value: number }> }
 const extra = ref<Extra>({ statusMix: [] })
 const updatedAt = ref('—')
+
+const range = computed<StatsRange>(() =>
+  reportMode.value === 'year'
+    ? { mode: 'year', year: year.value }
+    : { mode: 'month', year: year.value, month: month.value }
+)
+const periodText = computed(() =>
+  reportMode.value === 'year' ? `${year.value} 年报` : `${year.value} 年 ${month.value} 月`
+)
+const trendUnit = computed(() => (reportMode.value === 'month' ? '件 / 日' : '件 / 月'))
 
 const shown = reactive<Record<string, number>>({})
 let raf = 0
@@ -187,26 +219,52 @@ function emptyOf(items?: Array<{ value?: number }> | null): boolean {
   return items.every((item) => !item.value)
 }
 
-/** 环比：最后一个月相对上一月的变化（无两月数据则不给） */
-function mom(metric: (m: MonthRow) => number): { text: string; down: boolean } | null {
-  const list = monthly.value
-  if (list.length < 2) return null
-  const last = metric(list[list.length - 1])
-  const prev = metric(list[list.length - 2])
-  const diff = last - prev
+/** 较上一时段的变化：上期没有数据时不显示，避免「第一年 +全部」的假增长 */
+function deltaOf(current: number, previous?: number | null): Delta | null {
+  if (previous === undefined || previous === null || previous === 0) return null
+  const diff = current - previous
   if (!diff) return null
-  return { text: `${diff > 0 ? '+' : ''}${diff}`, down: diff < 0 }
+  return {
+    text: `${diff > 0 ? '+' : ''}${diff}`,
+    down: diff < 0,
+    title: `${reportMode.value === 'year' ? '较上年' : '较上月'} ${diff > 0 ? '+' : ''}${diff}（上期 ${previous}）`
+  }
 }
 
 const allKpis = computed(() => {
-  const dClue = mom((m) => m.count)
-  const dDone = mom((m) => m.completedCount)
+  const dClue = deltaOf(overview.value.xsTotal, overview.value.previous?.xsTotal)
+  const dDone = deltaOf(overview.value.completed, overview.value.previous?.completed)
+  const dXf = deltaOf(overview.value.xfTotal, overview.value.previous?.xfTotal)
   return [
-    { key: 'xsTotal', label: '问题线索', value: overview.value.xsTotal, note: '线索总数', delta: dClue?.text, deltaDown: dClue?.down },
+    {
+      key: 'xsTotal',
+      label: '问题线索',
+      value: overview.value.xsTotal,
+      note: '本期接收',
+      delta: dClue?.text,
+      deltaDown: dClue?.down,
+      deltaTitle: dClue?.title
+    },
     { key: 'processing', label: '未办结', value: overview.value.processing, note: '线索进行中' },
-    { key: 'completed', label: '已办结', value: overview.value.completed, note: '已完成办理', delta: dDone?.text, deltaDown: dDone?.down },
+    {
+      key: 'completed',
+      label: '已办结',
+      value: overview.value.completed,
+      note: '已完成办理',
+      delta: dDone?.text,
+      deltaDown: dDone?.down,
+      deltaTitle: dDone?.title
+    },
     { key: 'overdue', label: '已超期', value: overview.value.overdue, note: `超期率 ${overview.value.overdueRate}%`, alert: true },
-    { key: 'xfTotal', label: '受理信访', value: overview.value.xfTotal, note: '信访总数' },
+    {
+      key: 'xfTotal',
+      label: '受理信访',
+      value: overview.value.xfTotal,
+      note: '本期受理',
+      delta: dXf?.text,
+      deltaDown: dXf?.down,
+      deltaTitle: dXf?.title
+    },
     { key: 'completionRate', label: '办结率', value: overview.value.completionRate, note: '整体完成率', suffix: '%' },
     { key: 'unconverted', label: '待转线索', value: overview.value.unconverted, note: '信访件未转化' },
     { key: 'overdueRate', label: '超期率', value: overview.value.overdueRate, note: '线索超期', suffix: '%' }
@@ -218,7 +276,8 @@ const kpis = computed(() => {
   return allKpis.value
 })
 
-const trendLabels = computed(() => monthly.value.map((m) => m.monthName.replace('年', '/').replace('月', '')))
+const trendLabels = computed(() => monthly.value.map((m) => m.label))
+const trendTips = computed(() => monthly.value.map((m) => m.monthName))
 const trendSeries = computed(() => [
   { name: '接收', color: 'var(--harbor)', values: monthly.value.map((m) => m.count) },
   { name: '办结', color: '#2f8f83', values: monthly.value.map((m) => m.completedCount) },
@@ -266,7 +325,8 @@ function animateNumbers(): void {
   const start = performance.now()
   const dur = 800
   const tick = (t: number): void => {
-    const p = Math.min(1, (t - start) / dur)
+    // rAF 时间戳与 performance.now() 在虚拟时钟/隐藏窗口下可能对不上，钳住避免出现负数
+    const p = Math.max(0, Math.min(1, (t - start) / dur))
     const eased = 1 - Math.pow(1 - p, 3)
     for (const item of targets) {
       shown[item.key] = item.key === 'completionRate' || item.key === 'overdueRate'
@@ -279,38 +339,47 @@ function animateNumbers(): void {
   raf = requestAnimationFrame(tick)
 }
 
+/** 切换年 / 月时只认最后一次请求，避免慢请求把新时段的数据盖回去 */
+let requestSeq = 0
 async function load(): Promise<void> {
-  const [ov, mon, src, df, dp, ex] = await Promise.all([
-    window.api.stats.overview(),
-    window.api.stats.monthly(),
-    window.api.stats.groups('ClueSource'),
-    window.api.stats.groups('DisposeForm'),
-    window.api.stats.groups('UndertakeDept'),
-    window.api.stats.dashboard()
-  ])
-  if (ov?.ok && ov.data) overview.value = ov.data as Overview
-  if (mon?.ok && mon.data) monthly.value = mon.data as MonthRow[]
-  if (src?.ok && src.data) clueSources.value = src.data as GroupRow[]
-  if (df?.ok && df.data) disposeForms.value = df.data as GroupRow[]
-  if (dp?.ok && dp.data) depts.value = dp.data as GroupRow[]
-  if (ex?.ok && ex.data) extra.value = ex.data as Extra
-  updatedAt.value = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
-  animateNumbers()
-}
-
-async function exportReport(): Promise<void> {
-  // 导出整页报表（PDF）：当前首页所有 KPI、图表与卡片都会一起输出
-  const res = await window.api.exports.home()
-  if (res?.ok) ElMessage.success(`已导出整页报表：${res.data}`)
-  else ElMessage.error(`导出失败：${res?.error ?? '未知错误'}`)
+  const seq = ++requestSeq
+  const current = range.value
+  try {
+    const [ov, mon, src, df, dp, ex] = await Promise.all([
+      window.api.stats.overview(current),
+      window.api.stats.monthly(current),
+      window.api.stats.groups('ClueSource', current),
+      window.api.stats.groups('DisposeForm', current),
+      window.api.stats.groups('UndertakeDept', current),
+      window.api.stats.dashboard(current)
+    ])
+    if (seq !== requestSeq) return
+    if (ov?.ok && ov.data) overview.value = ov.data as Overview
+    if (mon?.ok && mon.data) monthly.value = mon.data as MonthlyPoint[]
+    if (src?.ok && src.data) clueSources.value = src.data as GroupRow[]
+    if (df?.ok && df.data) disposeForms.value = df.data as GroupRow[]
+    if (dp?.ok && dp.data) depts.value = dp.data as GroupRow[]
+    if (ex?.ok && ex.data) extra.value = ex.data as Extra
+    updatedAt.value = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+    animateNumbers()
+  } catch (error) {
+    if (seq === requestSeq) ElMessage.error(`统计加载失败：${error instanceof Error ? error.message : String(error)}`)
+  }
 }
 
 function onVisible(): void {
   if (!document.hidden) animateNumbers()
 }
 
-onMounted(() => {
-  void load()
+onMounted(async () => {
+  const res = await window.api.stats.periods()
+  if (res?.ok && res.data) {
+    const data = res.data as PeriodOptions
+    if (Array.isArray(data.years) && data.years.length) years.value = data.years
+    if (Number.isFinite(data.defaultYear)) year.value = data.defaultYear
+    if (Number.isFinite(data.defaultMonth)) month.value = Math.min(12, Math.max(1, data.defaultMonth))
+  }
+  await load()
   document.addEventListener('visibilitychange', onVisible)
 })
 onBeforeUnmount(() => {
@@ -326,8 +395,18 @@ onBeforeUnmount(() => {
 }
 .scope {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.875rem;
+}
+.scope-sep {
+  width: 1px;
+  height: 1.1rem;
+  margin: 0 0.1rem;
+  background: var(--rule-2, var(--rule));
+}
+.period-select {
+  width: 6rem;
 }
 .toolbar-meta {
   font-size: 0.75rem;

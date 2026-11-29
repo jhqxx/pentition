@@ -12,6 +12,7 @@ import { complaintPrintHtml, listPrintHtml } from './print'
 import { copyDatabase, defaults, readSettings, writeSettings } from './settings'
 import { clearLogin, readLogin, saveLogin } from './credentials'
 import { LOGIN_MIN, LOGIN_SIZE, WORK_MIN, WORK_SIZE, resizeTo } from './windowSizes'
+import type { StatsRange } from '../shared/stats'
 import os from 'node:os'
 import path from 'node:path'
 import {
@@ -54,6 +55,7 @@ import {
   overviewStats,
   monthlyStats,
   groupStats,
+  periodOptions,
   saveComplaint,
   saveDictClass,
   saveDictItem,
@@ -273,9 +275,9 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     return ok(listComplaints(filter))
   })
 
-  ipcMain.handle('complaint:clueOptions', () => {
+  ipcMain.handle('complaint:clueOptions', (_e, query?: { keyword?: string; limit?: number }) => {
     requireUser()
-    return ok(clueOptions())
+    return ok(clueOptions(query ?? {}))
   })
 
   ipcMain.handle('complaint:letters', (_e, clueCode: string) => {
@@ -818,24 +820,29 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     return ok(logFacets())
   })
 
-  ipcMain.handle('stats:overview', () => {
+  ipcMain.handle('stats:overview', (_e, range?: StatsRange) => {
     requireUser()
-    return ok(overviewStats())
+    return ok(overviewStats(range))
   })
 
-  ipcMain.handle('stats:monthly', () => {
+  ipcMain.handle('stats:monthly', (_e, range?: StatsRange) => {
     requireUser()
-    return ok(monthlyStats())
+    return ok(monthlyStats(range))
   })
 
-  ipcMain.handle('stats:dashboard', () => {
+  ipcMain.handle('stats:dashboard', (_e, range?: StatsRange) => {
     requireUser()
-    return ok(dashboardStats())
+    return ok(dashboardStats(range))
   })
 
-  ipcMain.handle('stats:groups', (_e, field: 'ClueSource' | 'DisposeForm' | 'UndertakeDept') => {
+  ipcMain.handle('stats:groups', (_e, field: 'ClueSource' | 'DisposeForm' | 'UndertakeDept', range?: StatsRange) => {
     requireUser()
-    return ok(groupStats(field))
+    return ok(groupStats(field, range))
+  })
+
+  ipcMain.handle('stats:periods', () => {
+    requireUser()
+    return ok(periodOptions())
   })
 
   ipcMain.handle('import:template', async () => {
@@ -1031,48 +1038,6 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
       module: '首页统计',
       content: '导出统计报表',
     })
-  })
-
-  // 导出「整个首页」为 PDF：用当前窗口整页打印，包含 KPI、趋势、占比与全部卡片
-  ipcMain.handle('export:home', async () => {
-    const user = requireUser()
-    const win = getWindow()
-    if (!win) return fail('当前窗口不可用，无法导出')
-    try {
-      // 等首帧与字体就绪：刚进入首页立刻导出时若布局未完成，会抓到空白页
-      await win.webContents.executeJavaScript(
-        `new Promise((resolve) => {
-          const done = () => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))
-          if (document.fonts && document.fonts.ready) document.fonts.ready.then(done)
-          else done()
-        })`,
-      )
-      await new Promise((r) => setTimeout(r, 150))
-      const pdf = await win.webContents.printToPDF({
-        printBackground: true,
-        landscape: true,
-        pageSize: 'A3',
-        margins: { top: 0.25, bottom: 0.25, left: 0.25, right: 0.25 },
-      })
-      const dir = app.getPath('downloads')
-      const base = `信访统计报表-${stamp()}`
-      let filePath = path.join(dir, `${base}.pdf`)
-      for (let i = 2; fs.existsSync(filePath); i += 1) filePath = path.join(dir, `${base} (${i}).pdf`)
-      fs.writeFileSync(filePath, pdf)
-      addLog({
-        userName: user.username,
-        userRealName: user.realName,
-        userRole: user.role,
-        operationType: '导出',
-        operationModule: '首页统计',
-        operationContent: '导出整页统计报表（PDF）',
-        targetName: path.basename(filePath),
-        ipAddress: localIp(),
-      })
-      return ok(filePath)
-    } catch (error) {
-      return fail(error instanceof Error ? error.message : String(error))
-    }
   })
 
   ipcMain.handle('settings:get', () => {

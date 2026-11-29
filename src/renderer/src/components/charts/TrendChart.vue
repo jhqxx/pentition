@@ -46,7 +46,7 @@
     </svg>
 
     <div v-if="hover >= 0" class="tip" :style="{ left: `${(xAt(hover) / W) * 100}%` }">
-      <p class="tip-title">{{ labels[hover] }}</p>
+      <p class="tip-title">{{ tipTitle }}</p>
       <p v-for="s in series" :key="s.name" class="tip-row">
         <i :style="{ background: s.color }" />
         <span>{{ s.name }}</span>
@@ -60,7 +60,10 @@
 import { computed, onMounted, ref } from 'vue'
 
 const props = defineProps<{
+  /** 横轴短标签：1月、11/3 */
   labels: string[]
+  /** 悬浮提示用的完整名称，缺省时回落到 labels */
+  tips?: string[]
   series: Array<{ name: string; color: string; values: number[] }>
 }>()
 
@@ -71,6 +74,8 @@ const uid = Math.random().toString(36).slice(2, 8)
 const wrap = ref<HTMLElement | null>(null)
 const hover = ref(-1)
 const drawn = ref(false)
+
+const tipTitle = computed(() => props.tips?.[hover.value] ?? props.labels[hover.value] ?? '')
 
 const max = computed(() => Math.max(4, ...props.series.flatMap((s) => s.values)))
 const niceMax = computed(() => Math.ceil(max.value / 4) * 4)
