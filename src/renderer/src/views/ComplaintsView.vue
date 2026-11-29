@@ -100,37 +100,45 @@
       </template>
       <template v-if="!convertView">
       <el-table-column type="selection" width="34" fixed="left" reserve-selection />
-      <el-table-column prop="OriginalCode" :label="isClue ? '线索编号' : '信访编号'" width="124" class-name="cell-mono" fixed="left">
+      <el-table-column prop="OriginalCode" :label="isClue ? '线索编号' : '信访编号'" :width="w('编号')" class-name="cell-mono" fixed="left">
         <template #default="{ row }">
-          <span>{{ row.OriginalCode }}</span>
-          <span v-if="!isClue && row.ParentCode" class="code-sub">
+          <div class="code-cell">
+            <el-button link type="primary" class="code-link" @click="openDetail(row)">{{ row.OriginalCode }}</el-button>
+          </div>
+          <div v-if="!isClue && row.ParentCode" class="code-sub">
             线索
-            <el-button link type="primary" @click="focusClue(row.ParentCode)">{{ row.ParentCode }}</el-button>
-          </span>
+            <el-button link type="primary" @click="openLinked(row.ParentCode, 'clue')">{{ row.ParentCode }}</el-button>
+          </div>
         </template>
       </el-table-column>
-      <el-table-column label="被反映对象" width="132" show-overflow-tooltip class-name="cell-target">
+      <el-table-column label="被反映对象" :width="w('对象')" class-name="cell-target">
         <template #default="{ row }">
-          <div class="target-main">{{ targetPrimary(row) }}</div>
+          <el-tooltip :content="targetFull(row)" placement="top" :show-after="350" popper-class="target-tip">
+            <div class="target-main" @click="openDetail(row)">{{ targetPrimary(row) }}</div>
+          </el-tooltip>
           <div class="target-sub">{{ targetSub(row) }}</div>
         </template>
       </el-table-column>
-      <el-table-column label="问题摘要" :min-width="flexW">
+      <el-table-column label="问题摘要" :width="w('摘要')">
         <template #default="{ row }">
-          <el-tooltip
-            :content="tipOf(row.ProblemSummary)"
-            placement="top"
-            effect="dark"
-            :show-after="350"
-            popper-class="summary-tip"
-          >
-            <span class="cell-summary">{{ row.ProblemSummary }}</span>
-          </el-tooltip>
+          <div class="summary-cell">
+            <el-tag v-if="problemTypeText(row)" size="small" effect="plain" class="type-tag">{{ problemTypeText(row) }}</el-tag>
+            <el-tooltip
+              :content="tipOf(row.ProblemSummary)"
+              placement="top"
+              effect="dark"
+              :show-after="350"
+              popper-class="summary-tip"
+            >
+              <span class="cell-summary">{{ row.ProblemSummary }}</span>
+            </el-tooltip>
+          </div>
         </template>
       </el-table-column>
-      <el-table-column label="来源" width="96">
+      <el-table-column label="来源" :width="w('来源')">
         <template #default="{ row }">
-          <span class="src-text">{{ labelOf(clueLabelMap, row.ClueSource) }}</span>
+          <div class="src-text">{{ labelOf(clueLabelMap, row.ClueSource) }}</div>
+          <div class="cell-sub2">{{ reportFormLabel(row.ReportForm) }}</div>
         </template>
       </el-table-column>
       <el-table-column v-if="isClue" label="信访" width="56">
@@ -146,8 +154,13 @@
           <span v-else class="muted">—</span>
         </template>
       </el-table-column>
-      <el-table-column prop="MainHandler" label="主办" width="72" />
-      <el-table-column label="状态" width="96">
+      <el-table-column label="承办" :width="w('承办')">
+        <template #default="{ row }">
+          <div class="handler-main">{{ row.MainHandler || '—' }}</div>
+          <div class="cell-sub2">{{ handlerSub(row) }}</div>
+        </template>
+      </el-table-column>
+      <el-table-column label="状态" :width="w('状态')">
         <template #default="{ row }">
           <el-tooltip :disabled="row.IsLateCompleted !== '是'" placement="top" :show-after="300" :content="lateTip(row)">
             <span class="status-stack">
@@ -157,14 +170,15 @@
           </el-tooltip>
         </template>
       </el-table-column>
-      <el-table-column label="接收时间" width="104" class-name="cell-mono">
+      <el-table-column label="接收时间" :width="w('接收')" class-name="cell-mono">
         <template #default="{ row }">
           <el-tooltip :content="shortTime(row.ReceiveTime)" placement="top" :show-after="300">
             <span class="cell-date">{{ dateOnly(row.ReceiveTime) }}</span>
           </el-tooltip>
+          <div v-if="row.IsCompleted !== '是' && row.Deadline" class="cell-sub2">限 {{ dateOnly(row.Deadline) }}</div>
         </template>
       </el-table-column>
-      <el-table-column label="操作" :width="filter.deleted ? 120 : isClue ? 140 : convertView ? 120 : 170" fixed="right" align="left" class-name="cell-actions">
+      <el-table-column label="操作" :width="w('操作')" align="left" class-name="cell-actions">
         <template #default="{ row }">
           <template v-if="filter.deleted">
             <div class="act-line">
@@ -733,7 +747,29 @@ function targetPrimary(row: Record<string, any>): string {
 
 function targetSub(row: Record<string, any>): string {
   const count = Number(row.TargetCount ?? 0)
-  return count > 1 ? `${targetTypeLabel(row.TargetType)} · 共 ${count} 人` : targetTypeLabel(row.TargetType)
+  const bits = [targetTypeLabel(row.TargetType)]
+  if (count > 1) bits.push(`共 ${count} 人`)
+  if (isUnitTarget(row.TargetType) && row.LegalPerson) bits.push(`法人 ${row.LegalPerson}`)
+  return bits.join(' · ')
+}
+
+/** hover 预览用完整对象描述（名称 + 类型/人数/职务） */
+function targetFull(row: Record<string, any>): string {
+  const sub = targetSub(row)
+  return sub ? `${targetPrimary(row)}（${sub}）` : targetPrimary(row)
+}
+
+/** 承办列第二行：优先协办人，其次承办部室 */
+function handlerSub(row: Record<string, any>): string {
+  if (row.AssistantHandler) return `协办 ${row.AssistantHandler}`
+  return String(row.UndertakeDept ?? '')
+}
+
+/** 问题类型标签文本（字典有翻译就用翻译，没有就显示原值） */
+function problemTypeText(row: Record<string, any>): string {
+  const raw = String(row.ProblemType ?? '').trim()
+  if (!raw) return ''
+  return dictLabel('问题类型', raw) || raw
 }
 
 /** 序号跨页连续：第 2 页第 1 行是 21（按当前排序后的行序） */
@@ -744,48 +780,21 @@ const tabs = ref<Record<string, number>>({})
 const selection = ref<Row[]>([])
 const disposeOptions = ref<Array<{ label: string; value: string }>>([])
 const disposeLabelMap = ref<Record<string, string>>({})
-/** 列宽按「页面」各自记忆：拖过哪个页面的列，就只影响那个页面 */
-const COL_DEFAULTS: Record<string, number> = {
-  序号: 56,
-  原始编号: 128,
-  所属线索: 92,
-  被反映对象: 96,
-  关联编号: 116,
-  问题摘要: 84,
-  线索来源: 82,
-  信访件: 68,
-  主办人: 70,
-  状态: 136,
-  接收时间: 104,
-  操作: 152,
-  信访编号: 156,
-  '被反映人/单位': 200,
-  转线索状态: 230,
-}
+/** 转线索视图的列宽（固定像素，单独记忆） */
 const colWidths = ref<Record<string, number>>({})
 const colStorageKey = computed(
   () => `ui.colWidths.${route.path}${convertView.value ? ':convert' : ''}`,
 )
 
-/** 编号类列不能被历史拖拽宽度压窄到显示不全，至少保持默认宽 */
-const MIN_KEYS = new Set(['原始编号', '关联编号', '所属线索', '信访编号', '接收时间'])
-
-/** 弹性列（问题摘要 / 被反映人）至少留够表头不折行的宽度 */
-const FLEX_KEYS = new Set(['问题摘要', '被反映人/单位'])
-
-function cw(key: string, fallback?: number): number {
-  const base = colWidths.value[key] ?? fallback ?? COL_DEFAULTS[key] ?? 100
-  // 编号 / 接收时间这类「最小必需宽」不受历史拖拽值影响，避免被压窄或撑破
-  if (MIN_KEYS.has(key)) return COL_DEFAULTS[key] ?? fallback ?? 84
-  if (FLEX_KEYS.has(key)) return Math.max(base, COL_DEFAULTS[key] ?? 84)
-  return base
+function cw(key: string, fallback = 100): number {
+  const base = colWidths.value[key]
+  return Number.isFinite(base) ? Math.max(40, Math.round(base)) : fallback
 }
 
 function loadColWidths(): void {
   try {
     const raw = localStorage.getItem(colStorageKey.value)
     const parsed = raw ? (JSON.parse(raw) as Record<string, number>) : {}
-    // 丢掉过窄的历史脏数据，避免列被挤成竖排
     colWidths.value = Object.fromEntries(Object.entries(parsed).filter(([, w]) => Number(w) >= 40))
   } catch {
     colWidths.value = {}
@@ -800,34 +809,84 @@ function saveColWidths(): void {
   }
 }
 
+/** 主表列宽：按容器宽度比例分配；比例可拖拽调整并记忆，窗口缩放时所有列一起伸缩 */
+interface RatioCfg { ratio: number; min: number; max: number }
+const RATIO_COLS: Record<string, RatioCfg> = {
+  编号: { ratio: 12, min: 124, max: 150 },
+  对象: { ratio: 14, min: 140, max: 240 },
+  摘要: { ratio: 19, min: 150, max: Number.POSITIVE_INFINITY },
+  来源: { ratio: 9, min: 70, max: 110 },
+  承办: { ratio: 9, min: 70, max: 120 },
+  状态: { ratio: 10, min: 84, max: 120 },
+  接收: { ratio: 10, min: 104, max: 112 },
+  操作: { ratio: 17, min: 140, max: 190 },
+}
+const RATIO_KEYS = Object.keys(RATIO_COLS)
+const TABLE_FIXED = 34 // 勾选列固定宽
+const extraFixed = computed(() => (isClue.value && !convertView.value ? 56 : 0))
 
-/** 弹性列（问题摘要 / 被反映人）的宽度：容器宽度减去其余列，保证表格始终铺满 */
-const flexW = ref(180)
+const defaultRatios = (): Record<string, number> =>
+  Object.fromEntries(RATIO_KEYS.map((key) => [key, RATIO_COLS[key].ratio]))
+
+const colRatios = ref<Record<string, number>>(defaultRatios())
+const ratioStorageKey = computed(
+  () => `ui.colRatios.${route.path}${convertView.value ? ':convert' : ''}`,
+)
+const tableAvail = ref(1000)
+
+const colPx = computed<Record<string, number>>(() => {
+  const avail = Math.max(360, tableAvail.value - TABLE_FIXED - extraFixed.value)
+  const totalRatio = RATIO_KEYS.reduce((n, key) => n + (colRatios.value[key] ?? RATIO_COLS[key].ratio), 0) || 100
+  const out: Record<string, number> = {}
+  let used = 0
+  for (const key of RATIO_KEYS) {
+    const cfg = RATIO_COLS[key]
+    const ratio = colRatios.value[key] ?? cfg.ratio
+    const width = Math.min(cfg.max, Math.max(cfg.min, (avail * ratio) / totalRatio))
+    out[key] = width
+    used += width
+  }
+  // 钳制后的差额全部给摘要列；窄到最小值之和也放不下时，这一列先保底再允许横向滚动
+  out['摘要'] = Math.max(RATIO_COLS['摘要'].min, out['摘要'] + (avail - used))
+  return out
+})
+
+function w(key: string): number {
+  return Math.round(colPx.value[key] ?? 100)
+}
+
+function loadRatios(): void {
+  try {
+    const raw = localStorage.getItem(ratioStorageKey.value)
+    const parsed = raw ? (JSON.parse(raw) as Record<string, number>) : {}
+    const next = defaultRatios()
+    for (const key of RATIO_KEYS) {
+      const value = Number(parsed[key])
+      if (Number.isFinite(value) && value > 0) next[key] = Math.min(60, Math.max(1, value))
+    }
+    colRatios.value = next
+  } catch {
+    colRatios.value = defaultRatios()
+  }
+}
+
+function saveRatios(): void {
+  try {
+    localStorage.setItem(ratioStorageKey.value, JSON.stringify(colRatios.value))
+  } catch {
+    /* 存不下就算了，只影响记忆 */
+  }
+}
+
+function tableEl(): HTMLElement | null {
+  return (
+    ((tableRef.value as unknown as { $el?: HTMLElement } | null)?.$el as HTMLElement | undefined) ??
+    (document.querySelector('.page .el-table') as HTMLElement | null)
+  )
+}
 
 function relayout(): void {
   tableRef.value?.doLayout?.()
-  // 两次 rAF：第一次让 EP 重排，第二次把残余的 1~2px 空隙也吸收掉
-  requestAnimationFrame(() => {
-    computeFlex()
-    requestAnimationFrame(() => computeFlex())
-  })
-}
-
-/** 弹性列宽度 = 表格可用宽度 − 其余各列宽度；用「排除自身」的方式测量，结果幂等、不会来回震荡 */
-function computeFlex(): void {
-  const el =
-    ((tableRef.value as unknown as { $el?: HTMLElement } | null)?.$el as HTMLElement | undefined) ??
-    (document.querySelector('.page .el-table') as HTMLElement | null)
-  if (!el) return
-  const ths = [...el.querySelectorAll('.el-table__header-wrapper th')] as HTMLElement[]
-  if (ths.length < 2) return
-  const key = convertView.value ? '被反映人' : '问题摘要'
-  const flexTh = ths.find((th) => th.innerText.trim().startsWith(key))
-  if (!flexTh) return
-  const others = ths.reduce((n, th) => (th === flexTh ? n : n + th.getBoundingClientRect().width), 0)
-  const avail = el.getBoundingClientRect().width
-  const next = Math.max(84, Math.round(avail - others))
-  if (next !== flexW.value) flexW.value = next
 }
 
 function onWindowResize(): void {
@@ -835,12 +894,53 @@ function onWindowResize(): void {
   window.setTimeout(relayout, 160)
 }
 
+const DRAG_KEY: Record<string, string> = {
+  线索编号: '编号',
+  信访编号: '编号',
+  被反映对象: '对象',
+  问题摘要: '摘要',
+  来源: '来源',
+  主办: '承办',
+  承办: '承办',
+  状态: '状态',
+  接收时间: '接收',
+  操作: '操作',
+}
+
+/** 拖完列边框后，按当前实际宽度重算比例：左右相邻列一起变，操作列也能被拖窄 */
+function captureRatios(): void {
+  const el = tableEl()
+  if (!el) return
+  const ths = [...el.querySelectorAll('.el-table__header-wrapper th')] as HTMLElement[]
+  const avail = Math.max(360, tableAvail.value - TABLE_FIXED - extraFixed.value)
+  const next: Record<string, number> = { ...colRatios.value }
+  let tracked = 0
+  for (const th of ths) {
+    const label = (th.innerText || '').trim().split('\n')[0]
+    const key = DRAG_KEY[label]
+    if (!key) continue
+    const width = th.getBoundingClientRect().width
+    if (width < 30) continue
+    next[key] = (width / avail) * 100
+    tracked += width
+  }
+  if (!tracked) return
+  next['摘要'] = Math.max(1, (next['摘要'] ?? 21) + ((avail - tracked) / avail) * 100)
+  const sum = RATIO_KEYS.reduce((n, key) => n + (next[key] ?? 0), 0) || 100
+  for (const key of RATIO_KEYS) next[key] = ((next[key] ?? 0) / sum) * 100
+  colRatios.value = next
+  saveRatios()
+}
+
 function onHeaderDragEnd(newWidth: number, _oldWidth: number, column: { label?: string; property?: string }): void {
   const key = column.label || column.property || ''
   if (!key) return
-  // 弹性列只记「最小宽度」，剩余宽度交给它自己撑开，表格右侧就不会留白
-  colWidths.value = { ...colWidths.value, [key]: Math.max(Math.round(newWidth), COL_DEFAULTS[key] ?? 40) }
-  saveColWidths()
+  if (convertView.value) {
+    colWidths.value = { ...colWidths.value, [key]: Math.max(60, Math.round(newWidth)) }
+    saveColWidths()
+  } else {
+    captureRatios()
+  }
   nextTick(() => relayout())
 }
 
@@ -853,6 +953,7 @@ function measureTable(): void {
   const el = tableWrap.value
   if (!el) return
   tableHeight.value = Math.max(240, Math.round(el.clientHeight))
+  tableAvail.value = el.clientWidth
 }
 
 onMounted(() => {
@@ -1009,8 +1110,6 @@ function targetGroups(row: Record<string, any>) {
       ['单位名称', t.OrganizationName],
       ['法人姓名', t.LegalPerson],
       ['工作经历', t.WorkExperience],
-      ['联系方式', t.ContactPhone],
-      ['联系地址', t.ContactAddress],
     ]),
   )
 }
@@ -1849,6 +1948,7 @@ function applyRouteFilter(): void {
   filter.convertedOnly = convertView.value
   filter.isCompleted = typeof route.query.completed === 'string' ? route.query.completed : ''
   loadColWidths()
+  loadRatios()
   nextTick(() => relayout())
 }
 
@@ -2136,7 +2236,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem;
   padding-right: 1rem;
 }
 
@@ -2203,22 +2303,32 @@ onMounted(async () => {
 }
 
 .drawer-actions .act {
-  width: 7.75rem;
+  width: auto;
   justify-content: center;
-  padding-left: 0;
-  padding-right: 0;
+  padding-left: 0.55rem;
+  padding-right: 0.55rem;
 }
 
 .drawer-actions {
   display: flex;
+  flex: 1;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  justify-content: flex-end;
+  gap: 0.375rem;
 }
 
 .drawer-title {
+  flex: none;
+  white-space: nowrap;
   font-size: 1rem;
   font-weight: 600;
   color: var(--ink);
+}
+
+/* 只留纵向列线，去掉行与行之间的横线 */
+:deep(.complaints-table.el-table--border .el-table__body td.el-table__cell) {
+  border-bottom: 0;
 }
 .scope-chip {
   margin-left: 0.5rem;
@@ -2322,7 +2432,7 @@ onMounted(async () => {
 }
 
 .el-table .cell-target .cell {
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .el-table .cell-nowrap {
@@ -2355,23 +2465,85 @@ onMounted(async () => {
 .code-sub {
   display: block;
   margin-top: 0.0625rem;
-  font-size: 0.6875rem;
+  font-size: 0.625rem;
   line-height: 1.3;
   color: var(--ink-3);
+  white-space: nowrap;
 }
 .code-sub .el-button {
-  font-size: 0.6875rem;
+  font-size: 0.625rem;
   vertical-align: baseline;
 }
+.code-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.code-link {
+  height: auto;
+  padding: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+.real-tag {
+  flex: none;
+  height: 1rem;
+  padding: 0 0.25rem;
+  font-size: 0.625rem;
+  line-height: 1;
+}
 .target-main {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal;
+  cursor: pointer;
   font-size: 0.8125rem;
   color: var(--ink);
   line-height: 1.35;
 }
 .target-sub {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-size: 0.6875rem;
   color: var(--ink-3);
-  line-height: 1.3;
+  line-height: 1.35;
+}
+.summary-cell {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.type-tag {
+  flex: none;
+  height: 1.1rem;
+  padding: 0 0.3rem;
+  font-size: 0.625rem;
+  line-height: 1.1rem;
+}
+.summary-cell .cell-summary {
+  min-width: 0;
+}
+.cell-sub2 {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.6875rem;
+  color: var(--ink-3);
+  line-height: 1.35;
+}
+.handler-main {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.8125rem;
+  color: var(--ink);
+  line-height: 1.35;
 }
 .cell-summary {
   display: -webkit-box;
@@ -2431,8 +2603,8 @@ onMounted(async () => {
   color: #9a2f27;
 }
 :deep(.complaints-table .el-table__body td.el-table__cell) {
-  padding-top: 0.3125rem;
-  padding-bottom: 0.3125rem;
+  padding-top: 0.4375rem;
+  padding-bottom: 0.4375rem;
 }
 :deep(.complaints-table .el-table__body .cell) {
   padding-top: 0;
