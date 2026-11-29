@@ -98,6 +98,7 @@ export interface DictClassRow {
   CreateTime: string
   UpdateTime: string
   itemCount?: number
+  isSystem?: boolean
 }
 
 export interface DictItemRow {
@@ -1726,13 +1727,25 @@ export function periodOptions(): PeriodOptions {
   }
 }
 
+/** 表单依赖的预设字典：不可删除，避免新增/编辑页面出现空选项。 */
+export const SYSTEM_DICT_CLASS_NAMES = new Set([
+  '线索来源', '职位层级', '政治面貌', '举报形式', '分办部室或片区', '承办部室或片区',
+  '承办形式', '处置方式', '处置形态', '处置（核实）结果', '是否办结', '是否超期',
+  '领导签批', '签批情况', '信访类别', '被反映人类型', '性别',
+])
+
+export function isSystemDictClass(className: string): boolean {
+  return SYSTEM_DICT_CLASS_NAMES.has(className)
+}
+
 export function listDictClasses(): DictClassRow[] {
-  return conn()
+  const rows = conn()
     .prepare(
       `SELECT c.*, (SELECT COUNT(*) FROM DictionaryItem i WHERE i.ClassId = c.Id AND i.IsDeleted = 0) AS itemCount
        FROM DictionaryClass c WHERE c.IsDeleted = 0 ORDER BY c.Id`,
     )
     .all() as unknown as DictClassRow[]
+  return rows.map((row) => ({ ...row, isSystem: isSystemDictClass(row.ClassName) }))
 }
 
 export function listDictItems(classId: number): DictItemRow[] {
@@ -1822,6 +1835,11 @@ export function saveDictClass(input: { id?: number; className: string; descripti
 
 export function deleteDictClass(id: number): void {
   const c = conn()
+  const row = c.prepare('SELECT ClassName FROM DictionaryClass WHERE Id = @id AND IsDeleted = 0').get({ id }) as
+    | { ClassName: string }
+    | undefined
+  if (!row) throw new Error('字典分类不存在')
+  if (isSystemDictClass(row.ClassName)) throw new Error(`「${row.ClassName}」是预设字典，表单仍在引用，不能删除`)
   c.transaction(() => {
     c.prepare('UPDATE DictionaryItem SET IsDeleted = 1, DeleteTime = @time WHERE ClassId = @id').run({ id, time: now() })
     c.prepare('UPDATE DictionaryClass SET IsDeleted = 1, DeleteTime = @time WHERE Id = @id').run({ id, time: now() })
@@ -2034,6 +2052,14 @@ export function saveDictItem(input: {
 
 export function deleteDictItem(id: number): void {
   const c = conn()
+  const owner = c
+    .prepare(
+      `SELECT c.ClassName AS className FROM DictionaryItem i JOIN DictionaryClass c ON c.Id = i.ClassId
+       WHERE i.Id = @id AND i.IsDeleted = 0`,
+    )
+    .get({ id }) as { className: string } | undefined
+  if (!owner) throw new Error('字典项不存在')
+  if (isSystemDictClass(owner.className)) throw new Error(`「${owner.className}」是预设字典，表单仍在引用，不能删除`)
   c.transaction(() => {
     const time = now()
     c.prepare('UPDATE DictionaryItem SET IsDeleted = 1, DeleteTime = @time WHERE ParentId = @id').run({ id, time })

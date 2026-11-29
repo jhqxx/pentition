@@ -23,7 +23,7 @@
             <span v-if="item.Description && item.Description !== item.ClassName" class="class-desc">{{ item.Description }}</span>
             <div class="class-actions">
               <el-button link type="primary" @click.stop="openClassEdit(item)">编辑</el-button>
-              <el-button link type="danger" @click.stop="removeClass(item)">删除</el-button>
+              <el-button v-if="!item.isSystem" link type="danger" @click.stop="removeClass(item)">删除</el-button>
             </div>
           </li>
           <li v-if="!filteredClasses.length" class="class-empty">
@@ -83,7 +83,7 @@
             <template #default="{ row }">
               <el-button v-if="!row.ParentId" link type="primary" @click="openItemCreate(row)">加子项</el-button>
               <el-button link type="primary" @click="openItemEdit(row)">编辑</el-button>
-              <el-button link type="danger" @click="removeItem(row)">删除</el-button>
+              <el-button v-if="!activeClass?.isSystem" link type="danger" @click="removeItem(row)">删除</el-button>
             </template>
           </el-table-column>
           <template #empty>
@@ -151,6 +151,7 @@ type DictClass = {
   ClassName: string
   Description: string | null
   itemCount: number
+  isSystem?: boolean
 }
 
 type DictItem = {
@@ -438,7 +439,20 @@ onMounted(() => loadClasses())
 }
 
 .pane-search {
-  padding: 0.5rem 0.75rem 0;
+  padding: 0.65rem 0.75rem 0.55rem;
+}
+.pane-search .el-input__wrapper {
+  border-radius: 0.5rem;
+  background: var(--surface-alt);
+  box-shadow: 0 0 0 1px var(--rule) inset;
+  padding: 1px 0.65rem;
+}
+.pane-search .el-input__wrapper.is-focus {
+  box-shadow: 0 0 0 1px var(--harbor) inset;
+  background: var(--surface);
+}
+.pane-search .el-input__inner {
+  height: 2rem;
 }
 
 .pane-search-input {
