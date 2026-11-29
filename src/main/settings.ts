@@ -22,7 +22,7 @@ export interface AppSettings {
 export const SLA_DEFAULT_DAYS = 60
 export const CLUE_SLA_DEFAULT_DAYS = 60
 export const SOON_DEFAULT_DAYS = 15
-export const DISPOSE_DEFAULT_DAYS = 30
+export const DISPOSE_DEFAULT_DAYS = 180
 const DAYS_MIN = 1
 const DAYS_MAX = 3650
 

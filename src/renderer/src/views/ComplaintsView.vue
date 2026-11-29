@@ -96,7 +96,7 @@
       :height="tableHeight"
       row-key="OriginalCode"
       @selection-change="onSelectionChange"
-      @row-dblclick="openDetail"
+      @row-click="onRowClick"
     >
       <template #empty>
         <div class="tbl-empty">
@@ -283,8 +283,11 @@
           <span class="drawer-title">{{ isClue ? '线索详情' : '信访详情' }}</span>
           <div class="drawer-actions">
             <template v-if="detail && !isClue">
-              <el-button class="act" size="small" @click="convertToClue('basic')">转为线索</el-button>
-              <el-button class="act" size="small" type="primary" plain @click="convertToClue('full')">转线索（含办理）</el-button>
+              <template v-if="!detail.ParentCode">
+                <el-button class="act" size="small" @click="convertToClue('basic')">转为线索</el-button>
+                <el-button class="act" size="small" type="primary" plain @click="convertToClue('full')">转线索（含办理）</el-button>
+              </template>
+              <span v-else class="converted-tag">已转线索</span>
             </template>
             <el-button v-if="detail && !detail.IsDeleted" class="act" size="small" @click="handleFromDetail">办理</el-button>
             <el-button v-if="detail && !detail.IsDeleted" class="act" size="small" :icon="Edit" @click="editFromDetail">
@@ -1613,6 +1616,13 @@ function editFromDetail(): void {
   if (!row) return
   detailVisible.value = false
   openEdit(row)
+}
+
+/** 单击行看详情；操作列/勾选/行内按钮不触发 */
+function onRowClick(row: Row, _column: unknown, event?: MouseEvent): void {
+  const el = event?.target as HTMLElement | null
+  if (el?.closest('.cell-actions, .el-checkbox, .el-button, .el-dropdown, .code-link, .target-main')) return
+  void openDetail(row)
 }
 
 async function openDetail(row: Row): Promise<void> {

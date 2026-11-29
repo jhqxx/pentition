@@ -1106,3 +1106,24 @@ body {
   color: var(--ink-3);
   white-space: nowrap;
 }
+
+/* 抽屉/弹窗在无边框窗口顶部，必须显式排除拖动区域，否则按钮点不动 */
+.el-overlay,
+.el-overlay *,
+.el-drawer__header,
+.el-drawer__header *,
+.el-message-box,
+.el-message-box * {
+  -webkit-app-region: no-drag;
+}
+
+.converted-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 1.5rem;
+  padding: 0 0.5rem;
+  border-radius: 0.25rem;
+  background: var(--surface-alt);
+  color: var(--ink-3);
+  font-size: 0.75rem;
+}
