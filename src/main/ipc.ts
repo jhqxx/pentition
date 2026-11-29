@@ -36,6 +36,7 @@ import {
   deleteDictItem,
   deleteUser,
   dictLabelMap,
+  dictCanonicalMap,
   dictOptions,
   getAttachment,
   resolveStoredPath,
@@ -91,6 +92,42 @@ function ok<T>(data: T) {
 
 function fail(message: string) {
   return { ok: false as const, error: message }
+}
+
+const IMPORT_DICT_FIELDS: Array<[string, string, boolean]> = [
+  ['ClueSource', '线索来源', false],
+  ['TargetRank', '职位层级', false],
+  ['PoliticalStatus', '政治面貌', false],
+  ['ReportForm', '举报形式', false],
+  ['AssignDept', '分办部室或片区', true],
+  ['UndertakeDept', '承办部室或片区', true],
+  ['UndertakeForm', '承办形式', false],
+  ['DisposeMethod', '处置方式', false],
+  ['DisposeForm', '处置形态', true],
+  ['DisposeResult', '处置（核实）结果', false],
+  ['LeaderApproval', '领导签批', false],
+  ['ApprovalStatus', '签批情况', false],
+  ['TargetType', '被反映人类型', false],
+  ['Gender', '性别', false],
+]
+
+function importDictError(data: Record<string, string | null>): string {
+  const categoryRaw = String(data.Category ?? '').trim()
+  if (categoryRaw) {
+    const category = ({ '0': '0', '1': '1', '线索': '0', '信访': '1', '信访件': '1', '信访举报': '1' } as Record<string, string>)[categoryRaw]
+    if (!category) return `信访类别「${categoryRaw}」只能是线索/信访（或 0/1）`
+    data.Category = category
+  }
+  for (const [field, className, multi] of IMPORT_DICT_FIELDS) {
+    const raw = String(data[field] ?? '').trim()
+    if (!raw) continue
+    const map = dictCanonicalMap(className)
+    const tokens = multi ? raw.split(/[,;；]/).map((s) => s.trim()).filter(Boolean) : [raw]
+    for (const token of tokens) {
+      if (!map[token]) return `${field}「${token}」不在「${className}」字典中`
+    }
+  }
+  return ''
 }
 
 function localIp(): string {
@@ -909,6 +946,12 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
       if (!data.Category) data.Category = '0'
       if (!data.IsCompleted) data.IsCompleted = 'BJ1002'
       if (!data.ReceiveTime) data.ReceiveTime = new Date().toISOString().slice(0, 19).replace('T', ' ')
+      const dictError = importDictError(data)
+      if (dictError) {
+        failed += 1
+        if (errors.length < 5) errors.push(`第 ${item.line} 行：${dictError}`)
+        continue
+      }
       try {
         saveComplaint(data, true)
         imported += 1
