@@ -35,6 +35,8 @@ export interface ComplaintFilter {
   category?: string
   /** none = 未归并到线索，any = 已归并 */
   parent?: string
+  /** true = 只看由「转线索」生成关联的信访件（不含手工关联） */
+  convertedOnly?: boolean
   /** 只看某条线索下的信访件 */
   clue?: string
   /** 只看指定编号的那一条（点编号跳转过来时用） */
@@ -626,6 +628,9 @@ function buildComplaintWhere(filter: ComplaintFilter): { where: string; params: 
   } else if (filter.parent === 'any') {
     clauses.push("(ParentCode IS NOT NULL AND ParentCode <> '')")
   }
+  if (filter.convertedOnly) {
+    clauses.push("(ConvertedTime IS NOT NULL AND ConvertedTime <> '')")
+  }
   if (filter.clue) {
     clauses.push('ParentCode = @clue')
     params.clue = filter.clue
@@ -1025,6 +1030,24 @@ export function convertLetterToClue(letterCode: string, mode: 'basic' | 'full'):
     ).run({ code, time, letter: letterCode })
   })
   return code
+}
+
+/** 取消「信访转线索」：清除转化生成的关联标记；信访件与已生成的线索都保留 */
+export function cancelLetterConvert(letterCode: string): string {
+  const c = conn()
+  const row = c
+    .prepare('SELECT ParentCode, ConvertedTime FROM Complaint WHERE OriginalCode = @code')
+    .get({ code: letterCode }) as { ParentCode?: string | null; ConvertedTime?: string | null } | undefined
+  if (!row) throw new Error('信访件不存在')
+  const parent = String(row.ParentCode ?? '').trim()
+  if (!parent) throw new Error('该信访件未转线索')
+  if (!String(row.ConvertedTime ?? '').trim()) {
+    throw new Error('该关联不是由「转线索」生成的，请在信访列表使用「取消关联」')
+  }
+  c.prepare(
+    'UPDATE Complaint SET ParentCode = NULL, ConvertedTime = NULL, UpdateTime = @time WHERE OriginalCode = @code',
+  ).run({ code: letterCode, time: now() })
+  return parent
 }
 
 const tableColumnCache = new Map<string, string[]>()

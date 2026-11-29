@@ -18,6 +18,7 @@ import {
   addAttachment,
   addLog,
   assignToClue,
+  cancelLetterConvert,
   convertedCodes,
   clueOptions,
   lettersOfClue,
@@ -319,6 +320,30 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
         ipAddress: localIp(),
       })
       return ok(newCode)
+    } catch (error) {
+      return fail(error instanceof Error ? error.message : String(error))
+    }
+  })
+
+  ipcMain.handle('complaint:cancelConvert', (_e, code: string) => {
+    const user = requireUser()
+    if (!code) return fail('信访件编号不能为空')
+    if (!readSettings().allowUnlinkClue) {
+      return fail('系统设置里已禁止取消「信访转线索」生成的关联')
+    }
+    try {
+      const clueCode = cancelLetterConvert(code)
+      addLog({
+        userName: user.username,
+        userRealName: user.realName,
+        userRole: user.role,
+        operationType: '取消转化',
+        operationModule: '信访管理',
+        operationContent: `取消信访件 ${code} 的转线索关联（原线索 ${clueCode}，线索本身保留）`,
+        targetId: code,
+        ipAddress: localIp(),
+      })
+      return ok(clueCode)
     } catch (error) {
       return fail(error instanceof Error ? error.message : String(error))
     }

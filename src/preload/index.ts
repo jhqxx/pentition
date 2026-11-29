@@ -31,6 +31,7 @@ const api = {
     get: (code: string) => invoke('complaint:get', code),
     nextCode: (kind?: 'clue' | 'letter') => invoke('complaint:nextCode', kind),
     convert: (code: string, mode?: 'basic' | 'full') => invoke('complaint:convert', { code, mode }),
+    cancelConvert: (code: string) => invoke('complaint:cancelConvert', code),
     save: (payload: { isNew: boolean; data: Record<string, unknown> }) => invoke('complaint:save', payload),
     handle: (data: Record<string, unknown>) => invoke('complaint:handle', { data }),
     remove: (codes: string[]) => invoke('complaint:delete', codes),

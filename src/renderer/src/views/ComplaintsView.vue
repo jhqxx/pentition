@@ -10,17 +10,7 @@
         仅看 {{ filter.code }}
         <el-button link type="primary" size="small" @click="clearCodeScope">取消</el-button>
       </span>
-      <el-select
-        v-if="convertView"
-        v-model="filter.parent"
-        placeholder="转线索状态"
-        clearable
-        class="w-140"
-        @change="reload"
-      >
-        <el-option label="未转线索" value="none" />
-        <el-option label="已转线索" value="any" />
-      </el-select>
+      <span v-if="convertView" class="scope-chip">仅看由「转线索」生成的记录</span>
       <el-select v-if="!convertView" v-model="filter.disposeForm" placeholder="处置形态" clearable class="w-160" @change="reload">
         <el-option v-for="item in disposeOptions" :key="item.value" :label="item.label" :value="item.value" />
       </el-select>
@@ -182,6 +172,12 @@
         <template #default="{ row }">
           <el-button v-if="!filter.deleted" link type="primary" @click="openHandle(row)">办理</el-button>
           <el-button link type="primary" @click="openDetail(row)">查看</el-button>
+          <el-button
+            v-if="!isClue && !row.ParentCode && !filter.deleted"
+            link
+            type="primary"
+            @click="convertToClue('basic', String(row.OriginalCode))"
+          >转线索</el-button>
           <template v-if="filter.deleted">
             <el-button link @click="restoreRow(row)">恢复</el-button>
           </template>
@@ -231,9 +227,10 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="操作" :width="cw('操作', 90)" fixed="right" class-name="cell-actions">
+        <el-table-column label="操作" :width="cw('操作', 170)" fixed="right" class-name="cell-actions">
           <template #default="{ row }">
             <el-button link type="primary" @click="openDetail(row)">查看</el-button>
+            <el-button v-if="row.ParentCode" link type="danger" @click="cancelConvert(row)">取消转线索</el-button>
           </template>
         </el-table-column>
       </template>
@@ -914,6 +911,7 @@ const filter = reactive({
   deleted: false,
   tab: 'all',
   parent: '',
+  convertedOnly: false,
   clue: '',
   code: '',
   disposeForm: '',
@@ -1111,7 +1109,8 @@ watch(
 
 function reset(): void {
   filter.tab = 'all'
-  filter.parent = ''
+  filter.parent = convertView.value ? 'any' : ''
+  filter.convertedOnly = convertView.value
   filter.disposeForm = ''
   filter.late = ''
   filter.reportForm = ''
@@ -1206,6 +1205,28 @@ async function unlinkRow(row: Row): Promise<void> {
     return
   }
   ElMessage.success('已取消关联')
+  await load()
+}
+
+/** 取消转线索：只解除信访件与线索的关联，信访件与已生成的线索都保留 */
+async function cancelConvert(row: Row): Promise<void> {
+  const code = String(row.OriginalCode)
+  const clue = String(row.ParentCode ?? '')
+  try {
+    await ElMessageBox.confirm(
+      `取消信访件 ${code} 的转线索关联？信访件会回到信访列表，已生成的线索 ${clue || '—'} 仍保留，可在线索列表继续处理或删除。`,
+      '取消转线索',
+      { confirmButtonText: '取消转线索', cancelButtonText: '再想想', type: 'warning' },
+    )
+  } catch {
+    return
+  }
+  const res = await window.api.complaints.cancelConvert(code)
+  if (!res?.ok) {
+    ElMessage.error(res?.error ?? '取消转线索失败')
+    return
+  }
+  ElMessage.success('已取消转线索，信访件已回到信访列表')
   await load()
 }
 
@@ -1780,8 +1801,9 @@ function applyRouteFilter(): void {
   filter.clue = typeof route.query.clue === 'string' ? route.query.clue : ''
   filter.code = typeof route.query.code === 'string' ? route.query.code : ''
   convertView.value = route.query.parent === 'any'
-  // 信访转线索页要看到「全部信访件」（含未转的），具体看哪一类交给「转线索状态」下拉
-  filter.parent = convertView.value ? '' : typeof route.query.parent === 'string' ? route.query.parent : ''
+  // 信访转线索页只展示「从信访点转线索」生成关联的记录（不含手工关联）
+  filter.parent = convertView.value ? 'any' : typeof route.query.parent === 'string' ? route.query.parent : ''
+  filter.convertedOnly = convertView.value
   filter.isCompleted = typeof route.query.completed === 'string' ? route.query.completed : ''
   loadColWidths()
   nextTick(() => relayout())

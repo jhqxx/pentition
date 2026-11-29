@@ -61,6 +61,7 @@ interface Window {
       get: (code: string) => Promise<AnyResult>
       nextCode: (kind?: 'clue' | 'letter') => Promise<AnyResult>
       convert: (code: string, mode?: 'basic' | 'full') => Promise<AnyResult>
+      cancelConvert: (code: string) => Promise<AnyResult<string>>
       save: (payload: { isNew: boolean; data: Record<string, unknown> }) => Promise<AnyResult>
       handle: (data: Record<string, unknown>) => Promise<AnyResult>
       remove: (codes: string[]) => Promise<AnyResult>
