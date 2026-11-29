@@ -182,7 +182,7 @@
           <el-tooltip :content="shortTime(row.ReceiveTime)" placement="top" :show-after="300">
             <span class="cell-date">{{ dateOnly(row.ReceiveTime) }}</span>
           </el-tooltip>
-          <div v-if="row.IsCompleted !== '是' && row.Deadline" class="cell-sub2">限 {{ dateOnly(row.Deadline) }}</div>
+          <div v-if="row.EffDeadline || row.Deadline" class="cell-sub2">应办结 {{ dateOnly(row.EffDeadline || row.Deadline) }}</div>
         </template>
       </el-table-column>
       <el-table-column label="操作" :width="w('操作')" align="left" class-name="cell-actions">
@@ -848,11 +848,11 @@ interface RatioCfg { ratio: number; min: number; max: number }
 const RATIO_COLS: Record<string, RatioCfg> = {
   编号: { ratio: 12, min: 120, max: 170 },
   对象: { ratio: 14, min: 132, max: 280 },
-  摘要: { ratio: 19, min: 150, max: Number.POSITIVE_INFINITY },
-  来源: { ratio: 9, min: 88, max: 180 },
+  摘要: { ratio: 19, min: 140, max: Number.POSITIVE_INFINITY },
+  来源: { ratio: 9, min: 96, max: 180 },
   承办: { ratio: 9, min: 88, max: 180 },
   状态: { ratio: 10, min: 104, max: 170 },
-  接收: { ratio: 10, min: 122, max: 180 },
+  接收: { ratio: 10, min: 136, max: 180 },
   操作: { ratio: 17, min: 154, max: 210 },
 }
 const RATIO_KEYS = Object.keys(RATIO_COLS)

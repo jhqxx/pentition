@@ -719,9 +719,11 @@ export function listComplaints(filter: ComplaintFilter): {
   const total = (
     conn().prepare(`SELECT COUNT(*) AS n FROM ComplaintAll ${where}`).get(params) as { n: number }
   ).n
+  const cfg = readSettings()
+  const effDeadline = `COALESCE(NULLIF(Deadline, ''), CASE WHEN Category IN ('1', '信访件') THEN datetime(ReceiveTime, '+${cfg.letterSlaDays} days') WHEN Category IN ('0', '问题线索') THEN datetime(ReceiveTime, '+${cfg.clueSlaDays} days') ELSE NULL END)`
   const rows = conn()
     .prepare(
-      `SELECT * FROM ComplaintAll ${where} ORDER BY ${urgencyOrder()} LIMIT @limit OFFSET @offset`,
+      `SELECT *, ${effDeadline} AS EffDeadline FROM ComplaintAll ${where} ORDER BY ${urgencyOrder()} LIMIT @limit OFFSET @offset`,
     )
     .all({ ...params, limit: pageSize, offset: (page - 1) * pageSize }) as unknown as ComplaintRow[]
   // 被反映人数量（列表显示「等 N 人」，详情用 listTargets 取明细）
