@@ -16,6 +16,7 @@ extraResources:
     to: seed
     filter:
       - petition.db
+      - 'Attachments/**'
 afterPack: ./scripts/afterPack.cjs
 npmRebuild: false # better-sqlite3 v13 自带各平台 N-API 预编译产物，任一平台都不需要 node-gyp/VS 编译工具链
 mac:

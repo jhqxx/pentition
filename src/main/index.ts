@@ -51,6 +51,10 @@ if (!envUserData && !fs.existsSync(path.join(dataDir, 'petition.db'))) {
   if (seed) {
     try {
       fs.copyFileSync(seed, path.join(dataDir, 'petition.db'))
+      const seedAttachments = path.join(path.dirname(seed), 'Attachments')
+      if (fs.existsSync(seedAttachments)) {
+        fs.cpSync(seedAttachments, path.join(dataDir, 'Attachments'), { recursive: true })
+      }
       console.log(`[portable] 已复制随包示例数据：${seed}`)
     } catch (error) {
       console.error('[portable] 复制示例数据失败：', error)
