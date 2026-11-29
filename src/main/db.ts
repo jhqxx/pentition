@@ -2017,3 +2017,99 @@ export function organizeAttachments(): number {
   }
   return moved
 }
+
+export interface ReportLayer {
+  total: number
+  doing: number
+  hold: number
+  idle: number
+  done: number
+  overdueIdle: number
+  overdueOpen: number
+  forms: number[]
+}
+
+export interface ReportStatsResult {
+  methods: Array<{ name: string; clue: number; letter: number; total: number }>
+  clue: ReportLayer
+  letter: ReportLayer
+  months: Array<{ label: string; clue: number; letter: number }>
+}
+
+/** 统计报表：按处置方式分层统计 + 在手情况 + 全年线索/信访月度量 */
+export function reportStats(range?: StatsRange | null): ReportStatsResult {
+  const cfg = readSettings()
+  const rows = conn().prepare('SELECT * FROM ComplaintAll WHERE IsDeleted = 0').all() as unknown as ComplaintRow[]
+  const period = periodOf(range)
+  const all = period ? rows.filter((r) => inPeriod(r, period)) : rows
+  const isLetter = (r: ComplaintRow): boolean => String(r.Category ?? '').includes('信访')
+  const done = (r: ComplaintRow): boolean => ['是', 'BJ1001'].includes(String(r.IsCompleted ?? ''))
+  const methodOf = (r: ComplaintRow): string => String(r.DisposeMethod ?? '').trim() || '其他 / 未填'
+  const hold = (r: ComplaintRow): boolean =>
+    methodOf(r).includes('暂存') || String(r.DisposeForm ?? '') === '3'
+  const idle = (r: ComplaintRow): boolean =>
+    !done(r) &&
+    !hold(r) &&
+    (String(r.DisposeForm ?? '') === '0' ||
+      (!String(r.DisposeTime ?? '').trim() && !String(r.DisposeMethod ?? '').trim()))
+  const formIndex = (r: ComplaintRow): number => {
+    const t = String(r.DisposeResult ?? '')
+    if (/开除|双开/.test(t)) return 3
+    if (/留党察看|撤销党内职务|降级|撤职|免职/.test(t)) return 2
+    if (/警告|记过|记大过/.test(t)) return 1
+    return 0
+  }
+
+  const methodMap = new Map<string, { clue: number; letter: number }>()
+  for (const r of all) {
+    const m = methodOf(r)
+    const item = methodMap.get(m) ?? { clue: 0, letter: 0 }
+    if (isLetter(r)) item.letter += 1
+    else item.clue += 1
+    methodMap.set(m, item)
+  }
+  const methods = [...methodMap.entries()]
+    .map(([name, v]) => ({ name, clue: v.clue, letter: v.letter, total: v.clue + v.letter }))
+    .sort((a, b) => b.total - a.total)
+
+  const layerOf = (list: ComplaintRow[]): ReportLayer => {
+    const forms = [0, 0, 0, 0]
+    let doing = 0
+    let holdN = 0
+    let idleN = 0
+    let doneN = 0
+    let overdueIdle = 0
+    let overdueOpen = 0
+    for (const r of list) {
+      if (done(r)) doneN += 1
+      else if (hold(r)) holdN += 1
+      else if (idle(r)) idleN += 1
+      else doing += 1
+      const over = !done(r) && overdueOf(r, cfg.letterSlaDays, cfg.clueSlaDays)
+      if (over) {
+        overdueOpen += 1
+        if (idle(r)) overdueIdle += 1
+      }
+      forms[formIndex(r)] += 1
+    }
+    return { total: list.length, doing, hold: holdN, idle: idleN, done: doneN, overdueIdle, overdueOpen, forms }
+  }
+
+  const clueRows = all.filter((r) => !isLetter(r))
+  const letterRows = all.filter(isLetter)
+  const year = range && range.mode !== 'all' ? range.year : new Date().getFullYear()
+  const months: Array<{ label: string; clue: number; letter: number }> = []
+  for (let m = 0; m < 12; m += 1) {
+    const prefix = `${year}-${String(m + 1).padStart(2, '0')}`
+    let clue = 0
+    let letter = 0
+    for (const r of rows) {
+      if (!String(r.ReceiveTime ?? '').startsWith(prefix)) continue
+      if (isLetter(r)) letter += 1
+      else clue += 1
+    }
+    months.push({ label: `${m + 1}月`, clue, letter })
+  }
+
+  return { methods, clue: layerOf(clueRows), letter: layerOf(letterRows), months }
+}

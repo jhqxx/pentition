@@ -115,6 +115,7 @@ interface Window {
       overview: (range?: StatsRange) => Promise<AnyResult>
       monthly: (range?: StatsRange) => Promise<AnyResult>
       dashboard: (range?: StatsRange) => Promise<AnyResult>
+      report: (range?: StatsRange) => Promise<AnyResult>
       groups: (field: 'ClueSource' | 'DisposeForm' | 'UndertakeDept', range?: StatsRange) => Promise<AnyResult>
       periods: () => Promise<AnyResult<{ years: number[]; defaultYear: number; defaultMonth: number }>>
     }

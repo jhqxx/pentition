@@ -78,6 +78,7 @@ const api = {
     overview: (range?: StatsRange) => invoke('stats:overview', range),
     monthly: (range?: StatsRange) => invoke('stats:monthly', range),
     dashboard: (range?: StatsRange) => invoke('stats:dashboard', range),
+    report: (range?: StatsRange) => invoke('stats:report', range),
     groups: (field: 'ClueSource' | 'DisposeForm' | 'UndertakeDept', range?: StatsRange) =>
       invoke('stats:groups', field, range),
     periods: () => invoke('stats:periods'),

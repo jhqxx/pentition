@@ -68,7 +68,8 @@ import {
   updateProfile,
   type ComplaintFilter,
   type SessionUser,
-  dashboardStats
+  dashboardStats,
+  reportStats
 } from './db'
 
 let currentUser: SessionUser | null = null
@@ -833,6 +834,11 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
   ipcMain.handle('stats:dashboard', (_e, range?: StatsRange) => {
     requireUser()
     return ok(dashboardStats(range))
+  })
+
+  ipcMain.handle('stats:report', (_e, range?: StatsRange) => {
+    requireUser()
+    return ok(reportStats(range))
   })
 
   ipcMain.handle('stats:groups', (_e, field: 'ClueSource' | 'DisposeForm' | 'UndertakeDept', range?: StatsRange) => {
