@@ -140,7 +140,7 @@ const emptyLayer = (): ReportLayer => ({
   forms: []
 })
 
-const palette = ['#1f6fb2', '#2f8f83', '#b45309', '#7a5aa8', '#c2410c', '#0e7490', '#4d7c0f', '#9d174d']
+const palette = ['#1f6fb2', '#2f8f83', '#b45309', '#7a5aa8', '#c2410c', '#0e7490', '#4d7c0f', '#9d174d', '#475569', '#a16207']
 const active = ref<'clue' | 'letter'>('clue')
 const report = ref<Report>({ clue: emptyLayer(), letter: emptyLayer(), months: [], days: [] })
 const reportMode = ref<'year' | 'month'>('year')
@@ -179,14 +179,16 @@ const series = computed(() => {
   })
 })
 const donutStyle = computed(() => {
-  const items = methods.value.filter((m) => m.value > 0)
+  const items = methods.value
+    .map((m, i) => ({ ...m, color: palette[i % palette.length] }))
+    .filter((m) => m.value > 0)
   const total = items.reduce((sum, m) => sum + m.value, 0)
   if (!total) return { background: 'conic-gradient(var(--rule) 0 100%)' }
   let cursor = 0
-  const stops = items.map((m, i) => {
+  const stops = items.map((m) => {
     const start = cursor
     cursor += (m.value / total) * 100
-    return `${palette[i % palette.length]} ${start.toFixed(2)}% ${cursor.toFixed(2)}%`
+    return `${m.color} ${start.toFixed(2)}% ${cursor.toFixed(2)}%`
   })
   return { background: `conic-gradient(${stops.join(', ')})` }
 })

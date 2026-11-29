@@ -2253,17 +2253,23 @@ export function reportStats(range?: StatsRange | null): ReportStatsResult {
       (!String(r.DisposeTime ?? '').trim() && !String(r.DisposeMethod ?? '').trim()))
 
   const methodsOf = (list: ComplaintRow[]): ReportCount[] => {
-    const counts = new Map<string, number>()
+    const methodNames = dictValuesOf('处置方式').map((item) => item.ItemValue)
+    const counts = new Map<string, number>(methodNames.map((name) => [name, 0]))
+    const extras = new Map<string, number>()
     let blank = 0
     for (const row of list) {
       const method = String(row.DisposeMethod ?? '').trim()
-      if (!method) { blank += 1; continue }
-      counts.set(method, (counts.get(method) ?? 0) + 1)
+      if (!method) {
+        blank += 1
+        continue
+      }
+      if (counts.has(method)) counts.set(method, (counts.get(method) ?? 0) + 1)
+      else extras.set(method, (extras.get(method) ?? 0) + 1)
     }
-    const result = [...counts.entries()]
-      .map(([name, value]) => ({ name, value }))
-      .sort((a, b) => b.value - a.value)
-    if (blank) result.push({ name: '未填', value: blank })
+    // 字典项按维护顺序全部展示（含 0），历史遗留的未知值追加在后面，最后固定“未填”。
+    const result: ReportCount[] = methodNames.map((name) => ({ name, value: counts.get(name) ?? 0 }))
+    for (const [name, value] of extras) result.push({ name, value })
+    result.push({ name: '未填', value: blank })
     return result
   }
 
