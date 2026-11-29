@@ -494,17 +494,17 @@ body {
 /* 状态：整行底色表达唯一状态（优先级：超期 > 临期 > 已办结 > 办理中；办理中保持默认白） */
 .el-table .el-table__body tr.row-tone-overdue > td,
 .el-table .el-table__body tr.row-tone-overdue:hover > td {
-  background: #f8a2a2 !important;
+  background: transparent !important;
 }
 
 .el-table .el-table__body tr.row-tone-soon > td,
 .el-table .el-table__body tr.row-tone-soon:hover > td {
-  background: #fff1b8 !important;
+  background: #fffdf5 !important;
 }
 
 .el-table .el-table__body tr.row-tone-done > td,
 .el-table .el-table__body tr.row-tone-done:hover > td {
-  background: #eaf6ef !important;
+  background: transparent !important;
 }
 
 .el-table .status-text {

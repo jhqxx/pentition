@@ -2,34 +2,31 @@
   <div class="page">
 
     <section class="filters">
-      <span v-if="!isClue && filter.clue" class="scope-chip">
-        仅看线索 {{ filter.clue }}
-        <el-button link type="primary" size="small" @click="clearClueScope">取消</el-button>
-      </span>
-      <span v-if="filter.code" class="scope-chip">
-        仅看 {{ filter.code }}
-        <el-button link type="primary" size="small" @click="clearCodeScope">取消</el-button>
-      </span>
-      <span v-if="convertView" class="scope-chip">仅看由「转线索」生成的记录</span>
-      <el-select v-if="!convertView" v-model="filter.disposeForm" placeholder="处置形态" clearable class="w-160" @change="reload">
-        <el-option v-for="item in disposeOptions" :key="item.value" :label="item.label" :value="item.value" />
-      </el-select>
-      <el-select v-if="!convertView" v-model="filter.late" placeholder="办结时效" clearable class="w-120" @change="reload">
-        <el-option label="超期办结" value="1" />
-      </el-select>
-      <el-input
-        v-model="filter.keyword"
-        placeholder="编号 / 姓名 / 问题摘要 / 主办人"
-        clearable
-        class="w-260"
-        @keyup.enter="searchNow"
-      />
-      <span v-if="convertView" class="head-actions">
-        <el-button :icon="Search" @click="reload">搜索</el-button>
-        <el-button :icon="RefreshLeft" @click="reset">重置</el-button>
-      </span>
-
-      <div v-if="!convertView" class="head-actions">
+      <div class="filter-main">
+        <span v-if="!isClue && filter.clue" class="scope-chip">
+          仅看线索 {{ filter.clue }}
+          <el-button link type="primary" size="small" @click="clearClueScope">取消</el-button>
+        </span>
+        <span v-if="filter.code" class="scope-chip">
+          仅看 {{ filter.code }}
+          <el-button link type="primary" size="small" @click="clearCodeScope">取消</el-button>
+        </span>
+        <span v-if="convertView" class="scope-chip">仅看由「转线索」生成的记录</span>
+        <el-select v-if="!convertView" v-model="filter.disposeForm" placeholder="处置形态" clearable class="w-132" @change="reload">
+          <el-option v-for="item in disposeOptions" :key="item.value" :label="item.label" :value="item.value" />
+        </el-select>
+        <el-select v-if="!convertView" v-model="filter.late" placeholder="办结时效" clearable class="w-112" @change="reload">
+          <el-option label="超期办结" value="1" />
+        </el-select>
+        <el-input
+          v-model="filter.keyword"
+          placeholder="编号 / 姓名 / 摘要 / 主办人"
+          clearable
+          class="search-input"
+          @keyup.enter="searchNow"
+        />
+      </div>
+      <div class="head-actions">
         <el-button :icon="Search" @click="reload">搜索</el-button>
         <el-button :icon="RefreshLeft" @click="reset">重置</el-button>
         <el-button v-if="!filter.deleted && !convertView" type="primary" :icon="Plus" @click="openNew">
@@ -42,11 +39,7 @@
           恢复 {{ selection.length }} 条
         </el-button>
         <el-button v-if="!filter.deleted && !convertView" :icon="Download" @click="openExport">导出</el-button>
-        <el-dropdown
-          v-if="!convertView"
-          trigger="click"
-          @command="onPageCommand"
-        >
+        <el-dropdown v-if="!convertView" trigger="click" @command="onPageCommand">
           <el-button :icon="MoreFilled">更多</el-button>
           <template #dropdown>
             <el-dropdown-menu>
@@ -75,11 +68,17 @@
         <el-tab-pane :label="`已办结 (${tabs.completed ?? 0})`" name="completed" />
         <el-tab-pane :label="`已超期 (${tabs.overdue ?? 0})`" name="overdue" />
       </el-tabs>
+      <div v-if="!convertView" class="list-meta">
+        <span>共 {{ total }} 件</span>
+        <span class="meta-sep"></span>
+        <span class="meta-over">超期 {{ tabs.overdue ?? 0 }}</span>
+      </div>
     </div>
 
     <div ref="tableWrap" class="table-wrap">
       <el-table
       ref="tableRef"
+      class="complaints-table"
       @header-contextmenu="openHeaderMenu"
       @header-dragend="onHeaderDragEnd"
       v-loading="loading"
@@ -92,28 +91,27 @@
       @selection-change="onSelectionChange"
       @row-dblclick="openDetail"
     >
+      <template #empty>
+        <div class="tbl-empty">
+          <p>{{ filter.deleted ? '回收站为空' : hasFilter ? '没有符合条件的记录' : '暂无记录' }}</p>
+          <el-button v-if="hasFilter && !filter.deleted" link type="primary" @click="reset">清空筛选条件</el-button>
+        </div>
+      </template>
       <template v-if="!convertView">
-      <el-table-column type="selection" width="36" fixed="left" reserve-selection />
-      <el-table-column type="index" label="序号" :width="cw('序号', 56)" align="center" fixed="left" :index="indexMethod" />
-      <el-table-column prop="OriginalCode" label="原始编号" :width="cw('原始编号', 128)" class-name="cell-mono" fixed="left" />
-      <el-table-column v-if="!isClue" label="所属线索" :width="cw('所属线索', 92)" class-name="cell-mono">
+      <el-table-column type="selection" width="34" fixed="left" reserve-selection />
+      <el-table-column prop="OriginalCode" :label="isClue ? '线索编号' : '信访编号'" width="124" class-name="cell-mono" fixed="left">
         <template #default="{ row }">
-          <el-button v-if="row.ParentCode" link type="primary" @click="focusClue(row.ParentCode)">
-            {{ row.ParentCode }}
-          </el-button>
-          <span v-else class="muted">未关联</span>
+          <span>{{ row.OriginalCode }}</span>
+          <span v-if="!isClue && row.ParentCode" class="code-sub">
+            线索
+            <el-button link type="primary" @click="focusClue(row.ParentCode)">{{ row.ParentCode }}</el-button>
+          </span>
         </template>
       </el-table-column>
-      <el-table-column label="被反映对象" :width="cw('被反映对象', 96)" show-overflow-tooltip class-name="cell-target">
+      <el-table-column label="被反映对象" width="132" show-overflow-tooltip class-name="cell-target">
         <template #default="{ row }">
-          <span>{{ targetPrimary(row) }}</span>
-          <span class="cell-sub">{{ targetSub(row) }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column v-if="showRelatedCode" label="关联编号" :width="cw('关联编号', 116)" class-name="cell-mono">
-        <template #default="{ row }">
-          <span v-if="row.NewCode || row.CategoryCode">{{ row.NewCode || row.CategoryCode }}</span>
-          <span v-else class="muted">—</span>
+          <div class="target-main">{{ targetPrimary(row) }}</div>
+          <div class="target-sub">{{ targetSub(row) }}</div>
         </template>
       </el-table-column>
       <el-table-column label="问题摘要" :width="flexW">
@@ -125,14 +123,16 @@
             :show-after="350"
             popper-class="summary-tip"
           >
-            <span class="cell-ellipsis">{{ row.ProblemSummary }}</span>
+            <span class="cell-summary">{{ row.ProblemSummary }}</span>
           </el-tooltip>
         </template>
       </el-table-column>
-      <el-table-column label="线索来源" :width="cw('线索来源', 82)" show-overflow-tooltip>
-        <template #default="{ row }">{{ labelOf(clueLabelMap, row.ClueSource) }}</template>
+      <el-table-column label="来源" width="96">
+        <template #default="{ row }">
+          <span class="src-text">{{ labelOf(clueLabelMap, row.ClueSource) }}</span>
+        </template>
       </el-table-column>
-      <el-table-column v-if="isClue" label="信访件" :width="cw('信访件', 68)">
+      <el-table-column v-if="isClue" label="信访" width="56">
         <template #default="{ row }">
           <el-button
             v-if="childCounts[row.OriginalCode]"
@@ -145,30 +145,25 @@
           <span v-else class="muted">—</span>
         </template>
       </el-table-column>
-      <el-table-column prop="MainHandler" label="主办人" :width="cw('主办人', 70)" />
-      <el-table-column label="状态" :width="cw('状态', 136)">
+      <el-table-column prop="MainHandler" label="主办" width="72" />
+      <el-table-column label="状态" width="96">
         <template #default="{ row }">
           <el-tooltip :disabled="row.IsLateCompleted !== '是'" placement="top" :show-after="300" :content="lateTip(row)">
-            <span class="status-cell">
-              <span class="status-text">{{ statusOf(row).label }}</span>
-              <span v-if="row.IsLateCompleted === '是'" class="late-badge">超期办结</span>
+            <span class="status-stack">
+              <span :class="['status-pill', 'tone-' + statusOf(row).tone]">{{ statusOf(row).label }}</span>
+              <span :class="['sla', slaClass(row)]">{{ slaText(row) }}</span>
             </span>
           </el-tooltip>
         </template>
       </el-table-column>
-      <el-table-column label="接收时间" :width="cw('接收时间', 104)" class-name="cell-mono">
+      <el-table-column label="接收时间" width="104" class-name="cell-mono">
         <template #default="{ row }">
           <el-tooltip :content="shortTime(row.ReceiveTime)" placement="top" :show-after="300">
             <span class="cell-date">{{ dateOnly(row.ReceiveTime) }}</span>
           </el-tooltip>
         </template>
       </el-table-column>
-      <el-table-column
-        label="操作"
-        :width="filter.deleted ? 100 : 250"
-        fixed="right"
-        class-name="cell-actions"
-      >
+      <el-table-column label="操作" :width="filter.deleted ? 100 : 240" fixed="right" align="left" class-name="cell-actions">
         <template #default="{ row }">
           <el-button v-if="!filter.deleted" link type="primary" @click="openHandle(row)">办理</el-button>
           <el-button link type="primary" @click="openDetail(row)">查看</el-button>
@@ -182,29 +177,18 @@
             <el-button link @click="restoreRow(row)">恢复</el-button>
           </template>
           <template v-else>
-            <el-tooltip content="编辑" placement="top" :show-after="300">
-              <el-button link :icon="Edit" aria-label="编辑" @click="openEdit(row)" />
-            </el-tooltip>
+            <el-button link @click="openEdit(row)">编辑</el-button>
             <el-tooltip
               v-if="!isClue && row.ParentCode"
-              :content="!allowUnlink && row.ConvertedTime ? '系统设置已禁止取消该关联' : '取消关联'"
+              :content="!allowUnlink && row.ConvertedTime ? '系统设置已禁止取消该关联' : ''"
               placement="top"
               :show-after="300"
+              :disabled="allowUnlink || !row.ConvertedTime"
             >
-              <el-button
-                link
-                :icon="Close"
-                aria-label="取消关联"
-                :disabled="!allowUnlink && !!row.ConvertedTime"
-                @click="unlinkRow(row)"
-              />
+              <el-button link :disabled="!allowUnlink && !!row.ConvertedTime" @click="unlinkRow(row)">取消关联</el-button>
             </el-tooltip>
-            <el-tooltip v-if="!isClue && !row.ParentCode" content="关联线索" placement="top" :show-after="300">
-              <el-button link :icon="Link" aria-label="关联线索" @click="openAssign(row)" />
-            </el-tooltip>
-            <el-tooltip content="删除" placement="top" :show-after="300">
-              <el-button link type="danger" :icon="Delete" aria-label="删除" @click="removeRow(row)" />
-            </el-tooltip>
+            <el-button v-if="!isClue && !row.ParentCode" link @click="openAssign(row)">关联</el-button>
+            <el-button link type="danger" @click="removeRow(row)">删除</el-button>
           </template>
         </template>
       </el-table-column>
@@ -235,18 +219,12 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="操作" :width="cw('操作', 170)" fixed="right" class-name="cell-actions">
+        <el-table-column label="操作" :width="cw('操作', 170)" fixed="right" align="left" class-name="cell-actions">
           <template #default="{ row }">
             <el-button link type="primary" @click="openDetail(row)">查看</el-button>
             <el-button v-if="row.ParentCode" link type="danger" @click="cancelConvert(row)">取消转线索</el-button>
           </template>
         </el-table-column>
-      </template>
-      <template #empty>
-        <div class="tbl-empty">
-          <p>{{ filter.deleted ? '回收站为空' : hasFilter ? '没有符合条件的记录' : '暂无记录' }}</p>
-          <el-button v-if="hasFilter && !filter.deleted" link type="primary" @click="reset">清空筛选条件</el-button>
-        </div>
       </template>
     </el-table>
     </div>
@@ -653,7 +631,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from
 import { useRoute, useRouter } from 'vue-router'
 import { isClueCategory, isCompleted, isOverdue, isUnitTarget } from '@/utils/enums'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Close, Delete, Document, Download, Edit, Link, MoreFilled, Plus, Printer, RefreshLeft, RefreshRight, Search, Upload } from '@element-plus/icons-vue'
+import { Close, Delete, Document, Download, Edit, MoreFilled, Plus, Printer, RefreshLeft, RefreshRight, Search, Upload } from '@element-plus/icons-vue'
 
 type Row = Record<string, any>
 
@@ -1408,6 +1386,25 @@ function deadlineOf(row: Record<string, any>): number | null {
   return received + days * 86400000
 }
 
+/** 时限列的文案：超期 N 天 / 剩 N 天 / — */
+function slaText(row: Record<string, any>): string {
+  if (isCompleted(row.IsCompleted)) return '—'
+  const deadline = deadlineOf(row)
+  if (deadline === null) return '—'
+  const left = Math.ceil((deadline - Date.now()) / 86400000)
+  return left < 0 ? `已超 ${-left} 天` : `剩 ${left} 天`
+}
+
+function slaClass(row: Record<string, any>): string {
+  if (isCompleted(row.IsCompleted)) return 'sla-done'
+  const deadline = deadlineOf(row)
+  if (deadline === null) return 'sla-done'
+  const left = (deadline - Date.now()) / 86400000
+  if (left < 0) return 'sla-over'
+  if (left <= soonDays.value) return 'sla-soon'
+  return 'sla-done'
+}
+
 function statusOf(row: Record<string, any>): { label: string; tone: 'overdue' | 'soon' | 'done' | 'doing' } {
   const done = isCompleted(row.IsCompleted)
   if (isOverdue(row.IsOverdue)) return { label: '超期', tone: 'overdue' }
@@ -1978,6 +1975,25 @@ onMounted(async () => {
   align-items: center;
 }
 
+.filter-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.search-input {
+  flex: 0 1 260px;
+  width: 260px;
+}
+
+.filters .el-button {
+  padding-left: 0.625rem;
+  padding-right: 0.625rem;
+}
+
 /* 动作组统一贴内容右缘：搜索/重置 与 新增/导出/更多 同一行 */
 .head-actions {
   display: flex;
@@ -1992,6 +2008,8 @@ onMounted(async () => {
 
 .w-130 { width: 8.125rem; }
 .w-140 { width: 8.75rem; }
+.w-132 { width: 8.25rem; }
+.w-112 { width: 7rem; }
 .w-160 { width: 10rem; }
 .w-260 { width: 16.25rem; }
 
@@ -2245,5 +2263,92 @@ onMounted(async () => {
   font-size: 0.6875rem;
   line-height: 1.35;
   white-space: nowrap;
+}
+
+.code-sub {
+  display: block;
+  margin-top: 0.0625rem;
+  font-size: 0.6875rem;
+  line-height: 1.3;
+  color: var(--ink-3);
+}
+.code-sub .el-button {
+  font-size: 0.6875rem;
+  vertical-align: baseline;
+}
+.target-main {
+  font-size: 0.8125rem;
+  color: var(--ink);
+  line-height: 1.35;
+}
+.target-sub {
+  font-size: 0.6875rem;
+  color: var(--ink-3);
+  line-height: 1.3;
+}
+.cell-summary {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal;
+  line-height: 1.45;
+  font-size: 0.8125rem;
+}
+.src-text {
+  font-size: 0.75rem;
+  color: var(--ink-3);
+}
+.status-stack {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0.0625rem;
+  line-height: 1.25;
+}
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 0 0.375rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  line-height: 1.5;
+}
+.tone-overdue { color: #9a2f27; background: #fdf1ef; border-color: #e8b4b0; }
+.tone-soon { color: #8a5a00; background: #fff7e6; border-color: #ecd39a; }
+.tone-done { color: #1f6b4a; background: #eef7f1; border-color: #bfe0cd; }
+.tone-doing { color: #175a93; background: #eef5fb; border-color: #cfe0f0; }
+.sla { font-size: 0.6875rem; color: var(--ink-3); }
+.sla-over { color: #9a2f27; font-weight: 600; }
+.sla-soon { color: #b45309; }
+.sla-done { color: var(--ink-3); }
+:deep(.complaints-table td.cell-actions .cell) { display: flex; align-items: center; justify-content: flex-start; gap: 0.375rem; padding-left: 0.75rem; padding-right: 0.25rem; overflow: hidden; box-shadow: inset 1px 0 0 var(--rule); }
+:deep(.complaints-table td.cell-actions .el-button) { margin-left: 0; font-size: 0.75rem; }
+
+.list-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-right: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.meta-sep {
+  width: 1px;
+  height: 0.75rem;
+  background: var(--rule-2);
+}
+.meta-over {
+  color: #9a2f27;
+}
+:deep(.complaints-table .el-table__body td.el-table__cell) {
+  padding-top: 0.3125rem;
+  padding-bottom: 0.3125rem;
+}
+:deep(.complaints-table .el-table__body .cell) {
+  padding-top: 0;
+  padding-bottom: 0;
 }
 </style>
