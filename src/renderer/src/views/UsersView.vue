@@ -1,11 +1,7 @@
 <template>
   <div class="page">
     <section class="block">
-      <div class="table-toolbar">
-        <el-button :icon="RefreshLeft" @click="toggleRecycle">{{ deleted ? '返回列表' : '回收站' }}</el-button>
-        <el-button v-if="!deleted" type="primary" :icon="Plus" @click="openCreate">新增用户</el-button>
-      </div>
-      <div class="user-filters">
+      <div class="user-toolbar">
         <el-input v-model="kw" placeholder="用户名 / 姓名 / 部门 / 电话" clearable :prefix-icon="Search" class="w-search" />
         <el-select v-model="roleFilter" placeholder="角色" clearable class="w-role">
           <el-option label="管理员" value="Admin" />
@@ -15,26 +11,28 @@
           <el-option label="启用" value="on" />
           <el-option label="停用" value="off" />
         </el-select>
-        <span class="filter-actions">
-          <span class="count-hint">共 {{ filteredRows.length }} 人</span>
-          <el-button :icon="Refresh" @click="resetFilter">重置</el-button>
-        </span>
+        <el-button :icon="Refresh" @click="resetFilter">重置</el-button>
+        <span class="count-hint">共 {{ filteredRows.length }} 人</span>
+        <div class="user-toolbar-actions">
+          <el-button :icon="RefreshLeft" @click="toggleRecycle">{{ deleted ? '返回列表' : '回收站' }}</el-button>
+          <el-button v-if="!deleted" type="primary" :icon="Plus" @click="openCreate">新增用户</el-button>
+        </div>
       </div>
 
-      <el-table v-loading="loading" :data="filteredRows" border stripe>
-        <el-table-column prop="Username" label="用户名" min-width="104" />
-        <el-table-column prop="RealName" label="姓名" min-width="92" />
-        <el-table-column label="角色" width="76">
+      <el-table v-loading="loading" :data="filteredRows" border stripe class="users-table">
+        <el-table-column prop="Username" label="用户名" min-width="96" />
+        <el-table-column prop="RealName" label="姓名" min-width="100" />
+        <el-table-column label="角色" width="84">
           <template #default="{ row }">
             <span class="pill" :class="row.Role === 'Admin' ? 'pill-admin' : 'pill-muted'">
               {{ row.Role === 'Admin' ? '管理员' : '普通用户' }}
             </span>
           </template>
         </el-table-column>
-        <el-table-column prop="Department" label="部门" min-width="110" show-overflow-tooltip />
-        <el-table-column prop="Phone" label="联系电话" width="112" />
-        <el-table-column prop="Email" label="邮箱" min-width="100" show-overflow-tooltip />
-        <el-table-column label="状态" width="68">
+        <el-table-column prop="Department" label="部门" min-width="104" show-overflow-tooltip />
+        <el-table-column prop="Phone" label="联系电话" width="120" />
+        <el-table-column prop="Email" label="邮箱" min-width="96" show-overflow-tooltip />
+        <el-table-column label="状态" width="64">
           <template #default="{ row }">
             <span :class="['dot', row.IsActive ? 'on' : 'off']" />{{ row.IsActive ? '启用' : '停用' }}
           </template>
@@ -42,7 +40,7 @@
         <el-table-column prop="LastLoginTime" label="最后登录" width="150" class-name="cell-mono">
           <template #default="{ row }">{{ row.LastLoginTime || '—' }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="150" fixed="right" class-name="cell-actions">
+        <el-table-column label="操作" width="190" fixed="right" class-name="cell-actions">
           <template #default="{ row }">
             <template v-if="deleted">
               <el-button link type="primary" @click="restore(row)">恢复</el-button>
@@ -330,21 +328,34 @@ onMounted(load)
 </script>
 
 <style scoped>
-.user-filters {
+.user-toolbar {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  flex-wrap: wrap;
   padding: 0 0 0.75rem;
   border-bottom: 1px solid var(--rule);
   margin-bottom: 0.75rem;
 }
-.user-filters .w-search { width: 15rem; }
-.user-filters .w-role { width: 7.5rem; }
-.user-filters .w-state { width: 6.5rem; }
+.user-toolbar .w-search { width: 16rem; }
+.user-toolbar .w-role { width: 7.5rem; }
+.user-toolbar .w-state { width: 6.5rem; }
+.user-toolbar-actions {
+  margin-left: 0.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
 .count-hint {
+  margin-left: auto;
   font-size: 0.8125rem;
   color: var(--ink-3);
 }
+.users-table .cell-actions .cell {
+  justify-content: flex-start;
+  gap: 0;
+}
+.users-table .cell-actions .cell > * + * { margin-left: 0.625rem; }
 
 .page {
   display: flex;
