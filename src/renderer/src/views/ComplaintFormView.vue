@@ -120,12 +120,12 @@
             </template>
             <template v-else>
               <el-form-item label="姓名"><el-input v-model="t.TargetName" class="fill" /></el-form-item>
-              <el-form-item :class="`fi-idcard-${i}`" label="身份证号" required>
+              <el-form-item :class="`fi-idcard-${i}`" label="身份证号">
                 <el-input
                   v-model="t.IdCard"
                   class="fill"
                   maxlength="18"
-                  placeholder="个人必填，18 位（末位可为 X）"
+                  placeholder="选填，18 位（末位可为 X）"
                   @input="onIdCardInput(t)"
                 />
               </el-form-item>
@@ -701,12 +701,7 @@ async function save(): Promise<void> {
     if (isUnitTarget(t.TargetType)) continue
     const idCard = String(t.IdCard ?? '').trim()
     const who = targets.value.length > 1 ? `第 ${index + 1} 位被反映人` : '被反映人'
-    if (!idCard) {
-      ElMessage.warning(`${who}为个人时，请填写身份证号`)
-      revealField(`.fi-idcard-${index}`)
-      return
-    }
-    if (!ID_CARD_RE.test(idCard)) {
+    if (idCard && !ID_CARD_RE.test(idCard)) {
       ElMessage.warning(`${who}的身份证号格式不正确（18 位，末位可为 X；或 15 位旧号）`)
       revealField(`.fi-idcard-${index}`)
       return

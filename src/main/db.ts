@@ -1267,10 +1267,7 @@ export function saveComplaint(input: Record<string, string | null>, isNew: boole
     ? ((input as Record<string, unknown>).Targets as TargetInput[])
     : null
   if (targets) {
-    const invalid = targets.find(
-      (item) => dictIs('被反映人类型', item.TargetType, 'IND') && !String(item.IdCard ?? '').trim(),
-    )
-    if (invalid) throw new Error('被反映人为个人时，身份证号必填')
+    // 身份证号选填：老库大量个人记录没有该字段，强制必填会导致历史数据无法编辑
     // 第一位镜像回主表老字段
     const primary = targets[0]
     if (primary) for (const field of TARGET_FIELDS) data[field] = (primary[field as keyof TargetInput] as string | null) ?? null
@@ -1280,9 +1277,6 @@ export function saveComplaint(input: Record<string, string | null>, isNew: boole
   data.UpdateTime = time
   const code = String(data.OriginalCode)
   const target = KIND_TABLE[kindOfCategory(data.Category)]
-  if (dictIs('被反映人类型', data.TargetType, 'IND') && !String(data.IdCard ?? '').trim()) {
-    throw new Error('被反映人为个人时，身份证号必填')
-  }
   if (dictIs('被反映人类型', data.TargetType, 'ORG') && !String(data.OrganizationName ?? '').trim()) {
     throw new Error('被反映人为单位时，单位名称必填')
   }
