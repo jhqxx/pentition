@@ -165,10 +165,31 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
       operationContent: `${userTag(currentUser)} 登录系统`,
       ipAddress: localIp(),
     })
-    // 登录成功后把紧凑的登录窗口放大到工作尺寸
-    resizeTo(getWindow(), WORK_SIZE, WORK_MIN)
+    // 登录成功后切到工作尺寸（先淡出再淡入，避免尺寸突变）
+    resizeWithFade(getWindow(), WORK_SIZE, WORK_MIN)
     return ok(currentUser)
   })
+
+  /** 切换窗口尺寸前先淡出，避免登录/退出时窗口“突然放大/缩小” */
+  function resizeWithFade(
+    win: BrowserWindow | null,
+    size: { width: number; height: number },
+    min: { width: number; height: number },
+  ): void {
+    if (!win || win.isDestroyed()) return
+    win.setOpacity(0)
+    resizeTo(win, size, min)
+    let step = 0
+    const timer = setInterval(() => {
+      if (!win || win.isDestroyed()) {
+        clearInterval(timer)
+        return
+      }
+      step += 1
+      win.setOpacity(Math.min(1, step / 6))
+      if (step >= 6) clearInterval(timer)
+    }, 28)
+  }
 
   ipcMain.handle('auth:current', () => ok(currentUser))
 
@@ -187,8 +208,8 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
 
   ipcMain.handle('auth:logout', () => {
     logoutCurrentUser()
-    // 回到登录页时收回紧凑尺寸
-    resizeTo(getWindow(), LOGIN_SIZE, LOGIN_MIN)
+    // 回到登录页时收回登录尺寸（同样淡入淡出）
+    resizeWithFade(getWindow(), LOGIN_SIZE, LOGIN_MIN)
     return ok(true)
   })
 

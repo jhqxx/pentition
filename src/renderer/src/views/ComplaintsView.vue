@@ -165,7 +165,7 @@
       </el-table-column>
       <el-table-column
         label="操作"
-        :width="cw('操作', filter.deleted ? 100 : 152)"
+        :width="filter.deleted ? 100 : 250"
         fixed="right"
         class-name="cell-actions"
       >
@@ -181,23 +181,31 @@
           <template v-if="filter.deleted">
             <el-button link @click="restoreRow(row)">恢复</el-button>
           </template>
-          <el-dropdown v-else trigger="click" class="row-more" @command="(cmd: string) => onRowCommand(cmd, row)">
-            <el-button link class="more-btn">更多<el-icon class="more-icon"><ArrowDown /></el-icon></el-button>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item command="edit">编辑</el-dropdown-item>
-                <el-dropdown-item
-                  v-if="!isClue && row.ParentCode"
-                  command="unlink"
-                  :disabled="!allowUnlink && !!row.ConvertedTime"
-                >
-                  取消关联
-                </el-dropdown-item>
-                <el-dropdown-item v-if="!isClue && !row.ParentCode" command="link">关联线索</el-dropdown-item>
-                <el-dropdown-item command="delete" divided>删除</el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
+          <template v-else>
+            <el-tooltip content="编辑" placement="top" :show-after="300">
+              <el-button link :icon="Edit" aria-label="编辑" @click="openEdit(row)" />
+            </el-tooltip>
+            <el-tooltip
+              v-if="!isClue && row.ParentCode"
+              :content="!allowUnlink && row.ConvertedTime ? '系统设置已禁止取消该关联' : '取消关联'"
+              placement="top"
+              :show-after="300"
+            >
+              <el-button
+                link
+                :icon="Close"
+                aria-label="取消关联"
+                :disabled="!allowUnlink && !!row.ConvertedTime"
+                @click="unlinkRow(row)"
+              />
+            </el-tooltip>
+            <el-tooltip v-if="!isClue && !row.ParentCode" content="关联线索" placement="top" :show-after="300">
+              <el-button link :icon="Link" aria-label="关联线索" @click="openAssign(row)" />
+            </el-tooltip>
+            <el-tooltip content="删除" placement="top" :show-after="300">
+              <el-button link type="danger" :icon="Delete" aria-label="删除" @click="removeRow(row)" />
+            </el-tooltip>
+          </template>
         </template>
       </el-table-column>
       </template>
@@ -645,7 +653,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from
 import { useRoute, useRouter } from 'vue-router'
 import { isClueCategory, isCompleted, isOverdue, isUnitTarget } from '@/utils/enums'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ArrowDown, Close, Delete, Document, Download, Edit, MoreFilled, Plus, Printer, RefreshLeft, RefreshRight, Search, Upload } from '@element-plus/icons-vue'
+import { Close, Delete, Document, Download, Edit, Link, MoreFilled, Plus, Printer, RefreshLeft, RefreshRight, Search, Upload } from '@element-plus/icons-vue'
 
 type Row = Record<string, any>
 
@@ -1178,13 +1186,6 @@ async function downloadTemplate(): Promise<void> {
   }
   const name = String(res.data ?? '').split('/').pop()
   ElMessage.success(`模板已生成：${name}（下载文件夹）`)
-}
-
-async function onRowCommand(command: string, row: Row): Promise<void> {
-  if (command === 'edit') return openEdit(row)
-  if (command === 'link') return openAssign(row)
-  if (command === 'unlink') return unlinkRow(row)
-  if (command === 'delete') return removeRow(row)
 }
 
 /** 取消信访件与线索的关联（是否允许由系统设置控制） */
