@@ -86,6 +86,7 @@
       :key="tableKey"
       ref="tableRef"
       class="complaints-table"
+      scrollbar-always-on
       @header-contextmenu="openHeaderMenu"
       @header-dragend="onHeaderDragEnd"
       v-loading="loading"
@@ -264,6 +265,7 @@
       </template>
     </el-table>
     </div>
+    <div v-if="tableOverflow" class="table-scroll-hint">← 左右滑动表格，查看完整列 →</div>
 
     <div class="pager">
       <el-pagination
@@ -838,14 +840,14 @@ function saveColWidths(): void {
 /** 主表列宽：按容器宽度比例分配；比例可拖拽调整并记忆，窗口缩放时所有列一起伸缩 */
 interface RatioCfg { ratio: number; min: number; max: number }
 const RATIO_COLS: Record<string, RatioCfg> = {
-  编号: { ratio: 12, min: 124, max: 150 },
-  对象: { ratio: 14, min: 140, max: 240 },
+  编号: { ratio: 12, min: 120, max: 170 },
+  对象: { ratio: 14, min: 132, max: 280 },
   摘要: { ratio: 19, min: 150, max: Number.POSITIVE_INFINITY },
-  来源: { ratio: 9, min: 70, max: 110 },
-  承办: { ratio: 9, min: 70, max: 120 },
-  状态: { ratio: 10, min: 84, max: 120 },
-  接收: { ratio: 10, min: 104, max: 112 },
-  操作: { ratio: 17, min: 140, max: 190 },
+  来源: { ratio: 9, min: 88, max: 180 },
+  承办: { ratio: 9, min: 88, max: 180 },
+  状态: { ratio: 10, min: 104, max: 170 },
+  接收: { ratio: 10, min: 122, max: 180 },
+  操作: { ratio: 17, min: 154, max: 210 },
 }
 const RATIO_KEYS = Object.keys(RATIO_COLS)
 const TABLE_FIXED = 34 // 勾选列固定宽
@@ -856,7 +858,7 @@ const defaultRatios = (): Record<string, number> =>
 
 const colRatios = ref<Record<string, number>>(defaultRatios())
 const ratioStorageKey = computed(
-  () => `ui.colRatios.v2.${route.path}${convertView.value ? ':convert' : ''}`,
+  () => `ui.colRatios.v3.${route.path}${convertView.value ? ':convert' : ''}`,
 )
 const tableAvail = ref(1000)
 
@@ -872,12 +874,11 @@ const colPx = computed<Record<string, number>>(() => {
     out[key] = width
     used += width
   }
-  // 保证各列宽度之和严格等于容器宽度：富余给摘要，不足则整体等比压缩
-  if (used > avail) {
-    const scale = avail / used
-    for (const key of RATIO_KEYS) out[key] = out[key] * scale
-  } else {
+  // 宽屏时把富余给摘要；窄屏时先让摘要吸收超出的列宽（保底 150），仍不够再横向滚动
+  if (used < avail) {
     out['摘要'] += avail - used
+  } else if (used > avail) {
+    out['摘要'] = Math.max(150, out['摘要'] - (used - avail))
   }
   return out
 })
@@ -917,10 +918,11 @@ function tableEl(): HTMLElement | null {
 }
 
 function relayout(): void {
-  tableRef.value?.doLayout?.()
+  void nextTick(() => tableRef.value?.doLayout?.())
 }
 
 function onWindowResize(): void {
+  measureTable()
   relayout()
   window.setTimeout(relayout, 160)
 }
@@ -1008,6 +1010,7 @@ const tableKey = ref(0)
 const tableWrap = ref<HTMLElement | null>(null)
 const tableRef = ref<{ clearSelection: () => void; doLayout?: () => void } | null>(null)
 const tableHeight = ref(420)
+const tableOverflow = ref(false)
 let wrapObserver: ResizeObserver | null = null
 
 function measureTable(): void {
@@ -1015,6 +1018,10 @@ function measureTable(): void {
   if (!el) return
   tableHeight.value = Math.max(240, Math.round(el.clientHeight))
   tableAvail.value = el.clientWidth
+  requestAnimationFrame(() => {
+    const wrap = el.querySelector('.el-scrollbar__wrap') as HTMLElement | null
+    tableOverflow.value = !!wrap && wrap.scrollWidth > wrap.clientWidth + 1
+  })
 }
 
 onMounted(() => {
