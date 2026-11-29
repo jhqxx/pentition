@@ -127,7 +127,7 @@
       </el-table-column>
       <el-table-column label="问题摘要" :width="w('摘要')">
         <template #default="{ row }">
-          <div class="summary-cell">
+          <div class="summary-cell" :class="{ 'has-tag': !!problemTypeText(row) }">
             <el-tag v-if="problemTypeText(row)" size="small" effect="plain" class="type-tag">{{ problemTypeText(row) }}</el-tag>
             <el-tooltip
               :content="tipOf(row.ProblemSummary)"
@@ -2681,12 +2681,18 @@ onMounted(async () => {
   line-height: 1.35;
 }
 .summary-cell {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.35rem;
+  display: grid;
+  grid-template-columns: 5.6rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0 0.4rem;
   min-width: 0;
 }
 .type-tag {
+  justify-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   flex: none;
   height: 1.1rem;
   padding: 0 0.3rem;
