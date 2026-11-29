@@ -1020,7 +1020,7 @@ function measureTable(): void {
   tableAvail.value = el.clientWidth
   requestAnimationFrame(() => {
     const wrap = el.querySelector('.el-scrollbar__wrap') as HTMLElement | null
-    tableOverflow.value = !!wrap && wrap.scrollWidth > wrap.clientWidth + 1
+    tableOverflow.value = !!wrap && wrap.scrollWidth - wrap.clientWidth > 12
   })
 }
 
