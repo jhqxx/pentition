@@ -256,12 +256,14 @@
         <div class="grid">
           <el-form-item label="处置形态">
             <el-select
+              ref="disposeFormSelect"
               v-model="disposeForms"
               class="fill"
               multiple
               clearable
               collapse-tags
               collapse-tags-tooltip
+              :max-collapse-tags="maxFormTags"
               placeholder="可多选（第一至第四种形态）"
             >
               <el-option v-for="o in options.处置形态" :key="o.value" :label="o.label" :value="o.value" />
@@ -292,7 +294,7 @@
         </div>
       </section>
 
-      <section class="block form-section">
+      <section v-if="!isNew" class="block form-section">
         <h2 class="block-title">超期信息</h2>
         <div class="grid">
           <el-form-item label="是否超期">
@@ -407,6 +409,15 @@ const options = reactive<Record<string, Option[]>>({})
 const assignDepts = ref<string[]>([])
 const undertakeDepts = ref<string[]>([])
 const disposeForms = ref<string[]>([])
+const disposeFormSelect = ref<any>(null)
+const maxFormTags = ref(2)
+/** 标签按可用宽度展示：放得下就多显示，放不下才折叠成 +N */
+function computeMaxFormTags(): void {
+  const el = disposeFormSelect.value?.$el as HTMLElement | undefined
+  const width = el?.clientWidth ?? 360
+  // 单个标签约 88px（5 个字 + 关闭按钮 + 间距），末尾 +N 预留 46px
+  maxFormTags.value = Math.max(1, Math.min(4, Math.floor((width - 46) / 88)))
+}
 
 const code = computed(() => (route.params.code as string) ?? '')
 const isNew = computed(() => !code.value)
@@ -791,8 +802,8 @@ function goBack(): void {
   router.push(isClue.value ? '/clues' : '/complaints')
 }
 
-/** 表单分区索引：与模板中的 form-section 顺序一一对应 */
-const SECTION_TITLES = [
+/** 表单分区索引：与模板中的 form-section 顺序一一对应；新增时没有「超期信息」分区 */
+const BASE_SECTION_TITLES = [
   '编号信息',
   '基本信息',
   '被反映人信息',
@@ -805,6 +816,9 @@ const SECTION_TITLES = [
   '签批信息',
   '其他信息'
 ]
+const SECTION_TITLES = computed(() =>
+  BASE_SECTION_TITLES.filter((title) => !(isNew.value && title === '超期信息'))
+)
 const activeSection = ref(0)
 const NAV_OFFSET = 104
 
@@ -922,6 +936,15 @@ onMounted(async () => {
     window.removeEventListener('keydown', onKeydown)
     window.removeEventListener('beforeunload', onBeforeUnload)
   })
+  await nextTick()
+  computeMaxFormTags()
+  const disposeSelectEl = disposeFormSelect.value?.$el as HTMLElement | undefined
+  if (disposeSelectEl && typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(() => computeMaxFormTags())
+    ro.observe(disposeSelectEl)
+    onBeforeUnmount(() => ro.disconnect())
+  }
+
   hydrated.value = true
   baseline = snapshot()
   dirty.value = false

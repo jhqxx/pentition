@@ -186,7 +186,7 @@
    "ClassId": 3,
    "ItemKey": "ZZ1002",
    "ItemValue": "群众",
-   "SortOrder": 1,
+   "SortOrder": 2,
    "Description": "群众",
    "CreateTime": "2026-05-20 02:00:25.2280174",
    "UpdateTime": "2026-05-20 02:00:25.2280174"
@@ -1060,6 +1060,16 @@
    "Description": "",
    "CreateTime": "2026-09-11 11:12:35.3098084",
    "UpdateTime": "2026-09-11 11:23:14.8599764"
+  },
+  {
+   "Id": 93,
+   "ClassId": 3,
+   "ItemKey": "ZZ1003",
+   "ItemValue": "预备党员",
+   "SortOrder": 1,
+   "Description": "预备党员",
+   "CreateTime": "2026-11-29 21:06:00",
+   "UpdateTime": "2026-11-29 21:06:00"
   }
  ],
  "complaints": [
