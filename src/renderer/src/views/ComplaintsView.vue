@@ -100,8 +100,8 @@
         </div>
       </template>
       <template v-if="!convertView">
-      <el-table-column :resizable="false" type="selection" width="34" fixed="left" reserve-selection />
-      <el-table-column :resizable="false" prop="OriginalCode" :label="isClue ? '线索编号' : '信访编号'" :width="w('编号')" class-name="cell-mono" fixed="left">
+      <el-table-column type="selection" width="34" fixed="left" reserve-selection />
+      <el-table-column prop="OriginalCode" :label="isClue ? '线索编号' : '信访编号'" :width="w('编号')" class-name="cell-mono" fixed="left">
         <template #default="{ row }">
           <div class="code-cell">
             <el-button link type="primary" class="code-link" @click="openDetail(row)">{{ row.OriginalCode }}</el-button>
@@ -112,7 +112,7 @@
           </div>
         </template>
       </el-table-column>
-      <el-table-column :resizable="false" label="被反映对象" :width="w('对象')" class-name="cell-target">
+      <el-table-column label="被反映对象" :width="w('对象')" class-name="cell-target">
         <template #default="{ row }">
           <el-tooltip :content="targetFull(row)" placement="top" :show-after="350" popper-class="target-tip">
             <div class="target-main" @click="openDetail(row)">{{ targetPrimary(row) }}</div>
@@ -120,7 +120,7 @@
           <div class="target-sub">{{ targetSub(row) }}</div>
         </template>
       </el-table-column>
-      <el-table-column :resizable="false" label="问题摘要" :width="w('摘要')">
+      <el-table-column label="问题摘要" :width="w('摘要')">
         <template #default="{ row }">
           <div class="summary-cell">
             <el-tag v-if="problemTypeText(row)" size="small" effect="plain" class="type-tag">{{ problemTypeText(row) }}</el-tag>
@@ -136,13 +136,13 @@
           </div>
         </template>
       </el-table-column>
-      <el-table-column :resizable="false" label="来源" :width="w('来源')">
+      <el-table-column label="来源" :width="w('来源')">
         <template #default="{ row }">
           <div class="src-text">{{ labelOf(clueLabelMap, row.ClueSource) }}</div>
           <div class="cell-sub2">{{ reportFormLabel(row.ReportForm) }}</div>
         </template>
       </el-table-column>
-      <el-table-column :resizable="false" v-if="isClue" label="信访" width="56">
+      <el-table-column v-if="isClue" label="信访" width="56">
         <template #default="{ row }">
           <el-button
             v-if="childCounts[row.OriginalCode]"
@@ -155,13 +155,13 @@
           <span v-else class="muted">—</span>
         </template>
       </el-table-column>
-      <el-table-column :resizable="false" label="承办" :width="w('承办')">
+      <el-table-column label="承办" :width="w('承办')">
         <template #default="{ row }">
           <div class="handler-main">{{ row.MainHandler || '—' }}</div>
           <div class="cell-sub2">{{ handlerSub(row) }}</div>
         </template>
       </el-table-column>
-      <el-table-column :resizable="false" label="状态" :width="w('状态')">
+      <el-table-column label="状态" :width="w('状态')">
         <template #default="{ row }">
           <el-tooltip :disabled="row.IsLateCompleted !== '是'" placement="top" :show-after="300" :content="lateTip(row)">
             <span class="status-stack">
@@ -171,7 +171,7 @@
           </el-tooltip>
         </template>
       </el-table-column>
-      <el-table-column :resizable="false" label="接收时间" :width="w('接收')" class-name="cell-mono">
+      <el-table-column label="接收时间" :width="w('接收')" class-name="cell-mono">
         <template #default="{ row }">
           <el-tooltip :content="shortTime(row.ReceiveTime)" placement="top" :show-after="300">
             <span class="cell-date">{{ dateOnly(row.ReceiveTime) }}</span>
@@ -179,7 +179,7 @@
           <div v-if="row.IsCompleted !== '是' && row.Deadline" class="cell-sub2">限 {{ dateOnly(row.Deadline) }}</div>
         </template>
       </el-table-column>
-      <el-table-column :resizable="false" label="操作" :width="w('操作')" align="left" class-name="cell-actions">
+      <el-table-column label="操作" :width="w('操作')" align="left" class-name="cell-actions">
         <template #default="{ row }">
           <template v-if="filter.deleted">
             <div class="act-line">
@@ -944,15 +944,32 @@ function captureRatios(): void {
 }
 
 function onHeaderDragEnd(newWidth: number, _oldWidth: number, column: { label?: string; property?: string }): void {
-  const key = column.label || column.property || ''
+  const key = DRAG_KEY[column.label || '']
   if (!key) return
   if (convertView.value) {
     colWidths.value = { ...colWidths.value, [key]: Math.max(60, Math.round(newWidth)) }
     saveColWidths()
   } else {
-    captureRatios()
+    const avail = Math.max(420, tableAvail.value - 34)
+    const cur = colPx.value
+    const others = RATIO_KEYS.filter(k => k !== key)
+    const restOld = others.reduce((n, k) => n + cur[k], 0)
+    const minRest = others.reduce((n, k) => n + RATIO_COLS[k].min, 0)
+    const target = Math.min(
+      Math.max(newWidth, RATIO_COLS[key].min),
+      Math.max(RATIO_COLS[key].min, avail - minRest)
+    )
+    const restNew = Math.max(0, avail - target)
+    const next = { ...cur }
+    next[key] = target
+    for (const k of others) next[k] = restOld > 0 ? (cur[k] * restNew) / restOld : restNew / others.length
+    const sum = RATIO_KEYS.reduce((n, k) => n + next[k], 0) || 1
+    const ratios: Record<string, number> = {}
+    for (const k of RATIO_KEYS) ratios[k] = (next[k] / sum) * 100
+    colRatios.value = ratios
+    saveRatios()
   }
-  // 拖拽后 Element Plus 会用自己的列宽缓存，和容器的比例模型对不上；强制重建表格
+  // 拖拽后 Element Plus 会保留自己的列宽缓存；重建表格让比例宽重新落到总宽=容器
   nextTick(() => {
     tableKey.value += 1
     nextTick(() => {
