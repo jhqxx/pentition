@@ -1,168 +1,119 @@
 <template>
-  <div class="page home">
-    <div class="toolbar home-toolbar">
-      <div class="scope">
-        <el-radio-group v-model="reportMode" size="small" @change="load">
-          <el-radio-button label="year">年报</el-radio-button>
-          <el-radio-button label="month">月报</el-radio-button>
+  <div class="home">
+    <div class="home-toolbar">
+      <div class="layer-tabs">
+        <button :class="{ on: active === 'clue' }" @click="active = 'clue'">线索</button>
+        <button :class="{ on: active === 'letter' }" @click="active = 'letter'">信访</button>
+      </div>
+      <div class="toolbar-right">
+        <el-radio-group v-model="reportMode" size="small">
+          <el-radio-button value="year">年报</el-radio-button>
+          <el-radio-button value="month">月报</el-radio-button>
         </el-radio-group>
-        <el-select v-model="year" size="small" class="period-select" @change="load">
+        <el-select v-model="year" size="small" class="sel-year">
           <el-option v-for="y in years" :key="y" :label="`${y} 年`" :value="y" />
         </el-select>
-        <el-select v-if="reportMode === 'month'" v-model="month" size="small" class="period-select" @change="load">
+        <el-select v-if="reportMode === 'month'" v-model="month" size="small" class="sel-month">
           <el-option v-for="m in 12" :key="m" :label="`${m} 月`" :value="m" />
         </el-select>
-        <span class="toolbar-meta">{{ periodText }} · 数据更新于 {{ updatedAt }}</span>
+        <span class="meta">{{ periodText }} · 更新 {{ updatedAt }}</span>
+        <el-button size="small" :icon="Refresh" @click="load">刷新</el-button>
       </div>
-      <span class="filter-actions">
-        <el-button :icon="Refresh" @click="load">刷新</el-button>
-      </span>
     </div>
 
-    <section class="kpis">
-      <article v-for="(k, i) in kpis" :key="k.label" class="kpi" :style="{ '--d': `${i * 40}ms` }">
-        <span class="kpi-label">{{ k.label }}</span>
-        <strong class="kpi-value">{{ k.value }}<em v-if="k.suffix">{{ k.suffix }}</em></strong>
-        <span class="kpi-note">{{ k.note }}</span>
-      </article>
+    <section class="card">
+      <header class="card-head">
+        <h2>处置方式</h2>
+        <span class="card-note">{{ layerName }} · {{ layer.total }} 件</span>
+      </header>
+      <div class="method-wrap">
+        <div class="method-grid">
+          <div v-for="(m, i) in methods" :key="m.name" class="method-card">
+            <span class="dot" :style="{ background: palette[i % palette.length] }" />
+            <span class="m-name">{{ m.name }}</span>
+            <b>{{ m.value }}</b>
+            <em>{{ pctOf(m.value, layer.total) }}%</em>
+          </div>
+          <div v-if="!methods.length" class="empty">当前范围暂无处置方式数据</div>
+        </div>
+        <div class="donut-box">
+          <div class="donut" :style="donutStyle">
+            <span><b>{{ layer.total }}</b><em>件</em></span>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <section class="grid-main">
-      <article class="card">
-        <header class="card-head">
-          <h2>处置方式统计</h2>
-        </header>
-        <div class="body table-wrap">
-          <table class="rp-table">
-            <thead>
-              <tr>
-                <th class="col-name">处置方式</th>
-                <th>线索</th>
-                <th>信访</th>
-                <th>合计</th>
-                <th class="col-bar">占比</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="m in report.methods" :key="m.name">
-                <td class="col-name">{{ m.name }}</td>
-                <td>{{ m.clue }}</td>
-                <td>{{ m.letter }}</td>
-                <td><b>{{ m.total }}</b></td>
-                <td class="col-bar">
-                  <span class="pct"><i :style="{ width: `${pct(m.total)}%` }" />{{ pct(m.total) }}%</span>
-                </td>
-              </tr>
-              <tr class="total-row">
-                <td class="col-name">合计</td>
-                <td>{{ report.clue.total }}</td>
-                <td>{{ report.letter.total }}</td>
-                <td><b>{{ totalAll }}</b></td>
-                <td class="col-bar">100%</td>
-              </tr>
-            </tbody>
-          </table>
+    <section class="card">
+      <header class="card-head">
+        <h2>{{ layerName }}情况</h2>
+        <span class="card-note">{{ reportMode === 'month' ? '按日排列 · 悬停查看具体数据' : '按月排列 · 悬停查看具体数据' }}</span>
+      </header>
+      <div class="bars" :class="{ dense: reportMode === 'month' }">
+        <div v-for="b in series" :key="b.label" class="bar">
+          <div class="bar-track">
+            <i :style="{ height: `${b.pct}%` }" />
+          </div>
+          <span class="bar-label">{{ b.showLabel ? b.label : '' }}</span>
+          <span class="bar-tip">{{ b.full }} · {{ b.value }} 件</span>
         </div>
-      </article>
-
-      <article class="card hand-card">
-        <header class="card-head">
-          <h2>在手情况</h2>
-          <span class="card-note">当前未办结</span>
-        </header>
-        <div class="body">
-          <div class="hand-block">
-            <h3>在手线索 <b>{{ report.clue.total - report.clue.done }}</b></h3>
-            <div class="hand-grid">
-              <div><span>正在办理线索</span><b>{{ report.clue.doing }}</b></div>
-              <div><span>暂存线索</span><b>{{ report.clue.hold }}</b></div>
-              <div><span>未处置线索</span><b>{{ report.clue.idle }}</b></div>
-              <div><span>已办结线索</span><b class="ok">{{ report.clue.done }}</b></div>
-            </div>
-          </div>
-          <div class="hand-block">
-            <h3>在手案件 <b>{{ report.letter.total - report.letter.done }}</b></h3>
-            <div class="hand-grid two">
-              <div><span>正在办理案件</span><b>{{ report.letter.doing + report.letter.hold + report.letter.idle }}</b></div>
-              <div><span>已办结案件</span><b class="ok">{{ report.letter.done }}</b></div>
-            </div>
-          </div>
-          <div class="rate-line">
-            <span>办结率</span>
-            <i><b :style="{ width: `${completionRate}%` }" /></i>
-            <strong>{{ completionRate }}%</strong>
-          </div>
-          <div class="overdue-line">
-            <div><span>超期未处置</span><b class="danger">{{ report.clue.overdueIdle + report.letter.overdueIdle }}</b></div>
-            <div><span>超期未办结</span><b class="danger">{{ report.clue.overdueOpen + report.letter.overdueOpen }}</b></div>
-          </div>
-        </div>
-      </article>
+      </div>
     </section>
 
-    <section class="grid-bottom">
-      <article class="card">
-        <header class="card-head">
-          <h2>线索统计报表</h2>
-          <span class="card-note">按线索</span>
-        </header>
-        <div class="body">
-          <div class="form-list">
-            <div v-for="f in forms" :key="f.label" class="form-row">
-              <span class="f-label">{{ f.label }}</span>
-              <div class="f-track"><i :style="{ width: `${formPct(f.value)}%` }" /></div>
-              <b>{{ f.value }}</b>
-              <em>{{ formPct(f.value) }}%</em>
-            </div>
-          </div>
-          <div class="mini-line">
-            <span>线索总量 <b>{{ report.clue.total }}</b></span>
-            <span>已办结 <b>{{ report.clue.done }}</b></span>
-            <span>办结率 <b>{{ rateOf(report.clue) }}%</b></span>
-            <span>暂存 <b>{{ report.clue.hold }}</b></span>
-          </div>
-        </div>
-      </article>
+    <section class="card">
+      <header class="card-head">
+        <h2>在手情况</h2>
+        <span class="card-note">当前未办结 {{ layer.total - layer.done }} 件</span>
+      </header>
+      <div class="hand-grid">
+        <div><span>正在办理</span><b>{{ layer.doing }}</b></div>
+        <div><span>暂存待查</span><b>{{ layer.hold }}</b></div>
+        <div><span>未处置</span><b>{{ layer.idle }}</b></div>
+        <div><span>已办结</span><b class="ok">{{ layer.done }}</b></div>
+      </div>
+      <div class="hand-foot">
+        <span>总量 <b>{{ layer.total }}</b></span>
+        <span>办结率 <b>{{ pctOf(layer.done, layer.total) }}%</b></span>
+        <span>超期未处置 <b class="danger">{{ layer.overdueIdle }}</b></span>
+        <span>超期未办结 <b class="danger">{{ layer.overdueOpen }}</b></span>
+      </div>
+    </section>
 
-      <article class="card">
-        <header class="card-head">
-          <h2>工作情况</h2>
-          <span class="card-note">按月 · 柱状图</span>
-        </header>
-        <div class="body work-body">
-          <div class="work-block">
-            <div class="work-title"><b>线索情况</b><span>{{ year }} 年</span></div>
-            <div class="bars">
-              <div v-for="m in report.months" :key="m.label" class="bar-item">
-                <i :style="{ height: `${barH(m.clue, 'clue')}%` }" />
-                <span>{{ m.label }}</span>
-              </div>
-            </div>
-            <div class="work-foot">在手线索：正在办理 {{ report.clue.doing }} · 暂存 {{ report.clue.hold }} · 未处置 {{ report.clue.idle }} · 已办结 {{ report.clue.done }}</div>
+    <section class="card">
+      <header class="card-head">
+        <h2>处置情况</h2>
+        <span class="card-note">四种形态 · 可多选 · 子字典自动展开</span>
+      </header>
+      <div class="forms-grid">
+        <div v-for="g in layer.forms" :key="g.name" class="form-group">
+          <div class="fg-head">
+            <b>{{ g.name }}</b>
+            <span>{{ g.value }} 件次</span>
           </div>
-          <div class="work-block">
-            <div class="work-title"><b>案件情况</b><span>{{ year }} 年</span></div>
-            <div class="bars">
-              <div v-for="m in report.months" :key="m.label" class="bar-item">
-                <i class="teal" :style="{ height: `${barH(m.letter, 'letter')}%` }" />
-                <span>{{ m.label }}</span>
-              </div>
-            </div>
-            <div class="work-foot">在手案件：正在办理 {{ report.letter.doing + report.letter.hold + report.letter.idle }} · 已办结 {{ report.letter.done }}</div>
+          <div class="fg-children">
+            <span v-for="c in g.children" :key="c.name" class="fg-chip">{{ c.name }} <b>{{ c.value }}</b></span>
+            <span v-if="!g.children.length" class="fg-empty">暂无子项</span>
           </div>
         </div>
-      </article>
+        <div v-if="!layer.forms.length" class="empty">尚未维护“处置形态”字典</div>
+      </div>
+      <div class="multi-note">
+        可多选：同一{{ layerName === '线索' ? '线索' : '信访件' }}可同时计入多种形态；当前合计
+        <b>{{ formTotal }}</b> 件次 / {{ layer.total }} 件。
+      </div>
     </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 
 type StatsRange = { mode: 'year'; year: number } | { mode: 'month'; year: number; month: number }
-type Layer = {
+type ReportCount = { name: string; value: number }
+type ReportFormGroup = ReportCount & { children: ReportCount[] }
+type ReportLayer = {
   total: number
   doing: number
   hold: number
@@ -170,17 +121,14 @@ type Layer = {
   done: number
   overdueIdle: number
   overdueOpen: number
-  forms: number[]
+  methods: ReportCount[]
+  forms: ReportFormGroup[]
 }
-type Report = {
-  methods: Array<{ name: string; clue: number; letter: number; total: number }>
-  clue: Layer
-  letter: Layer
-  months: Array<{ label: string; clue: number; letter: number }>
-}
+type SeriesPoint = { label: string; clue: number; letter: number }
+type Report = { clue: ReportLayer; letter: ReportLayer; months: SeriesPoint[]; days: SeriesPoint[] }
 type PeriodOptions = { years: number[]; defaultYear: number; defaultMonth: number }
 
-const emptyLayer = (): Layer => ({
+const emptyLayer = (): ReportLayer => ({
   total: 0,
   doing: 0,
   hold: 0,
@@ -188,9 +136,13 @@ const emptyLayer = (): Layer => ({
   done: 0,
   overdueIdle: 0,
   overdueOpen: 0,
-  forms: [0, 0, 0, 0]
+  methods: [],
+  forms: []
 })
-const report = ref<Report>({ methods: [], clue: emptyLayer(), letter: emptyLayer(), months: [] })
+
+const palette = ['#1f6fb2', '#2f8f83', '#b45309', '#7a5aa8', '#c2410c', '#0e7490', '#4d7c0f', '#9d174d']
+const active = ref<'clue' | 'letter'>('clue')
+const report = ref<Report>({ clue: emptyLayer(), letter: emptyLayer(), months: [], days: [] })
 const reportMode = ref<'year' | 'month'>('year')
 const years = ref<number[]>([new Date().getFullYear()])
 const year = ref(new Date().getFullYear())
@@ -205,49 +157,42 @@ const range = computed<StatsRange>(() =>
 const periodText = computed(() =>
   reportMode.value === 'year' ? `${year.value} 年报` : `${year.value} 年 ${month.value} 月`
 )
-const totalAll = computed(() => report.value.clue.total + report.value.letter.total)
-const completionRate = computed(() => {
-  const t = totalAll.value
-  return t ? Math.round(((report.value.clue.done + report.value.letter.done) / t) * 1000) / 10 : 0
+const layer = computed(() => report.value[active.value])
+const layerName = computed(() => (active.value === 'clue' ? '线索' : '信访'))
+const methods = computed(() => layer.value.methods)
+const formTotal = computed(() => layer.value.forms.reduce((sum, g) => sum + g.value, 0))
+const series = computed(() => {
+  const points = reportMode.value === 'month' ? report.value.days : report.value.months
+  const values = points.map((p) => (active.value === 'clue' ? p.clue : p.letter))
+  const max = Math.max(1, ...values)
+  return points.map((p, i) => {
+    const value = values[i] ?? 0
+    const showLabel =
+      reportMode.value === 'year' || i === 0 || (i + 1) % 5 === 0 || i === points.length - 1
+    return {
+      label: p.label,
+      value,
+      pct: Math.round((value / max) * 100),
+      showLabel,
+      full: reportMode.value === 'month' ? `${year.value}年${month.value}月${p.label}` : p.label
+    }
+  })
 })
-const forms = computed(() => {
-  const labels = ['第一种形态', '第二种形态', '第三种形态', '第四种形态']
-  return labels.map((label, i) => ({ label, value: report.value.clue.forms[i] ?? 0 }))
+const donutStyle = computed(() => {
+  const items = methods.value.filter((m) => m.value > 0)
+  const total = items.reduce((sum, m) => sum + m.value, 0)
+  if (!total) return { background: 'conic-gradient(var(--rule) 0 100%)' }
+  let cursor = 0
+  const stops = items.map((m, i) => {
+    const start = cursor
+    cursor += (m.value / total) * 100
+    return `${palette[i % palette.length]} ${start.toFixed(2)}% ${cursor.toFixed(2)}%`
+  })
+  return { background: `conic-gradient(${stops.join(', ')})` }
 })
-const kpis = computed(() => [
-  {
-    label: '线索总量',
-    value: report.value.clue.total,
-    note: `办结 ${report.value.clue.done} · 在手 ${report.value.clue.total - report.value.clue.done}`
-  },
-  {
-    label: '信访总量',
-    value: report.value.letter.total,
-    note: `办结 ${report.value.letter.done} · 在手 ${report.value.letter.total - report.value.letter.done}`
-  },
-  {
-    label: '超期合计',
-    value: report.value.clue.overdueOpen + report.value.letter.overdueOpen,
-    note: '超期未办结'
-  },
-  { label: '办结率', value: completionRate.value, suffix: '%', note: '线索 + 信访' }
-])
 
-function pct(v: number): number {
-  return totalAll.value ? Math.round((v / totalAll.value) * 1000) / 10 : 0
-}
-function rateOf(layer: Layer): number {
-  return layer.total ? Math.round((layer.done / layer.total) * 1000) / 10 : 0
-}
-const maxMonthly = computed(() =>
-  Math.max(1, ...report.value.months.map((m) => Math.max(m.clue, m.letter)))
-)
-function barH(v: number, _kind: 'clue' | 'letter'): number {
-  return Math.round((v / maxMonthly.value) * 100)
-}
-function formPct(v: number): number {
-  const total = report.value.clue.total || 1
-  return Math.round((v / total) * 100)
+function pctOf(value: number, total: number): number {
+  return total ? Math.round((value / total) * 1000) / 10 : 0
 }
 
 let requestSeq = 0
@@ -262,6 +207,10 @@ async function load(): Promise<void> {
     if (seq === requestSeq) ElMessage.error(`统计加载失败：${error instanceof Error ? error.message : String(error)}`)
   }
 }
+
+watch([reportMode, year, month], () => {
+  void load()
+})
 
 let offDictChanged: (() => void) | null = null
 
@@ -288,393 +237,278 @@ onBeforeUnmount(() => {
 <style scoped>
 .home {
   display: grid;
-  gap: 1rem;
-}
-.scope {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 0.75rem;
 }
-.period-select {
-  width: 6rem;
+.home-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
 }
-.toolbar-meta {
-  font-size: 0.75rem;
+.layer-tabs {
+  display: flex;
+  padding: 2px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-md);
+  background: var(--surface-alt);
+}
+.layer-tabs button {
+  min-width: 4.5rem;
+  padding: 0.3rem 0.8rem;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.layer-tabs button.on {
+  background: var(--surface);
+  color: var(--harbor);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(20 33 46 / 8%);
+}
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.sel-year { width: 6rem; }
+.sel-month { width: 5rem; }
+.meta {
+  font-size: 0.72rem;
   color: var(--ink-3);
 }
-
-.kpis {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1px;
-  background: var(--rule);
+.card {
+  overflow: hidden;
   border: 1px solid var(--rule);
   border-radius: var(--r-lg);
-  overflow: hidden;
-}
-.kpi {
-  display: grid;
-  gap: 0.3rem;
-  padding: 0.9rem 1rem;
   background: var(--surface);
-}
-.kpi-label {
-  font-size: 0.7rem;
-  color: var(--ink-3);
-}
-.kpi-value {
-  font-size: 1.75rem;
-  line-height: 1.05;
-  font-weight: 700;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-.kpi-value em {
-  font-size: 0.9rem;
-  font-style: normal;
-  font-weight: 600;
-  margin-left: 0.1rem;
-}
-.kpi-note {
-  font-size: 0.7rem;
-  color: var(--ink-3);
-}
-
-.grid-main {
-  display: grid;
-  grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
-  gap: 1rem;
-}
-.grid-bottom {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
-  gap: 1rem;
-}
-.grid-main > .card,
-.grid-bottom > .card {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-.grid-main > .card > .body,
-.grid-bottom > .card > .body:not(.work-body) {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
 }
 .card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding-bottom: 0.6rem;
+  padding: 0.65rem 0.9rem 0.55rem;
   border-bottom: 1px solid var(--rule);
-  margin-bottom: 0.7rem;
 }
 .card-head h2 {
-  font-size: 0.98rem;
+  margin: 0;
+  font-size: 0.9rem;
   font-weight: 600;
-  letter-spacing: 0.01em;
+  color: var(--ink);
 }
 .card-note {
   font-size: 0.7rem;
-}
-
-.table-wrap {
-  padding: 0 0 0.25rem;
-  overflow-x: auto;
-}
-.rp-table {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: collapse;
-  font-size: 0.78rem;
-}
-.rp-table th:nth-child(1),
-.rp-table td:nth-child(1) { width: 34%; }
-.rp-table th:nth-child(2),
-.rp-table td:nth-child(2),
-.rp-table th:nth-child(3),
-.rp-table td:nth-child(3) { width: 13%; }
-.rp-table th:nth-child(4),
-.rp-table td:nth-child(4) { width: 14%; }
-.rp-table th:nth-child(5),
-.rp-table td:nth-child(5) { width: 26%; }
-.rp-table th {
-  padding: 0.45rem 0.55rem;
-  text-align: right;
-  font-weight: 500;
   color: var(--ink-3);
-  border-bottom: 1px solid var(--rule);
-  white-space: nowrap;
 }
-.rp-table th.col-name,
-.rp-table td.col-name {
-  text-align: left;
-}
-.rp-table td {
-  padding: 0.46rem 0.55rem;
-  text-align: right;
-  border-bottom: 1px solid var(--rule);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.rp-table tbody tr:hover {
-  background: var(--surface-alt);
-}
-.rp-table b {
-  font-weight: 600;
-}
-.total-row td {
-  border-top: 1px solid var(--rule-2);
-  border-bottom: 0;
-  font-weight: 600;
-  background: var(--surface-alt);
-}
-.col-bar {
-  width: auto;
-}
-.pct {
-  display: flex;
+.method-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 9rem;
+  gap: 0.9rem;
   align-items: center;
-  justify-content: flex-end;
+  padding: 0.7rem 0.9rem;
+}
+.method-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+.method-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   gap: 0.4rem;
-  color: var(--ink-3);
-  font-size: 0.7rem;
+  align-items: center;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-sm);
 }
-.pct i {
-  order: -1;
-  height: 5px;
-  max-width: 90px;
+.method-card .dot {
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+}
+.m-name {
+  overflow: hidden;
+  font-size: 0.74rem;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.method-card b {
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+.method-card em {
+  font-size: 0.66rem;
+  font-style: normal;
+  color: var(--ink-3);
+}
+.donut-box {
+  display: grid;
+  place-items: center;
+}
+.donut {
+  position: relative;
+  width: 7.2rem;
+  height: 7.2rem;
+  border-radius: 50%;
+}
+.donut::after {
+  position: absolute;
+  inset: 1.55rem;
+  border-radius: 50%;
+  background: var(--surface);
+  content: '';
+}
+.donut > span {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
+.donut b {
+  font-size: 1.35rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.donut em {
+  font-size: 0.66rem;
+  font-style: normal;
+  color: var(--ink-3);
+}
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.28rem;
+  height: 8.4rem;
+  padding: 0.55rem 0.9rem 0.35rem;
+}
+.bars.dense { gap: 0.12rem; }
+.bar {
+  position: relative;
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  min-width: 0;
+}
+.bar-track {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  width: 100%;
+}
+.bar-track i {
+  width: 100%;
+  min-height: 2px;
+  border-radius: 2px 2px 0 0;
   background: var(--harbor);
-  border-radius: 99px;
-  opacity: 0.55;
+  opacity: 0.82;
 }
-
-.hand-block + .hand-block {
-  margin-top: 0.9rem;
-  padding-top: 0.85rem;
-  border-top: 1px solid var(--rule);
-}
-.hand-block h3 {
-  margin: 0 0 0.5rem;
-  font-size: 0.75rem;
-  font-weight: 500;
+.bar-label {
+  height: 0.9rem;
+  font-size: 0.6rem;
   color: var(--ink-3);
+  white-space: nowrap;
 }
-.hand-block h3 b {
-  color: var(--ink);
-  font-size: 0.95rem;
-  margin-left: 0.25rem;
+.bar-tip {
+  position: absolute;
+  bottom: 1.15rem;
+  z-index: 3;
+  display: none;
+  padding: 0.22rem 0.4rem;
+  border-radius: var(--r-sm);
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.64rem;
+  white-space: nowrap;
+  transform: translateY(-2px);
 }
+.bar:hover .bar-tip { display: block; }
 .hand-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.4rem;
-}
-.hand-grid.two {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.hand-grid div {
-  display: grid;
-  gap: 0.2rem;
-  padding: 0.5rem 0.55rem;
-  background: var(--surface-alt);
+  gap: 1px;
+  margin: 0.65rem 0.9rem 0;
+  border: 1px solid var(--rule);
   border-radius: var(--r-sm);
+  background: var(--rule);
+  overflow: hidden;
+}
+.hand-grid > div {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.5rem 0.7rem;
+  background: var(--surface);
 }
 .hand-grid span {
-  font-size: 0.66rem;
+  font-size: 0.7rem;
   color: var(--ink-3);
-  white-space: nowrap;
 }
 .hand-grid b {
-  font-size: 1.05rem;
+  font-size: 1.2rem;
   font-variant-numeric: tabular-nums;
 }
-.hand-grid b.ok {
-  color: var(--ok, #157f5d);
-}
-.hand-grid b.danger,
-.overdue-line b.danger {
-  color: var(--signal, #b45309);
-}
-.rate-line {
+.hand-foot {
   display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin-top: 1.1rem;
+  gap: 1.1rem;
+  padding: 0.45rem 0.9rem 0.65rem;
   font-size: 0.7rem;
   color: var(--ink-3);
 }
-.rate-line > i {
-  flex: 1;
-  height: 6px;
-  background: var(--surface-sunken);
-  border-radius: 99px;
-  overflow: hidden;
-}
-.rate-line > i b {
-  display: block;
-  height: 100%;
-  background: var(--harbor);
-  border-radius: 99px;
-}
-.rate-line strong {
-  font-size: 0.85rem;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-.overdue-line {
+.hand-foot b { color: var(--ink); }
+.ok { color: var(--ok); }
+.danger { color: #b42318; }
+.forms-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.4rem;
-  margin-top: auto;
-  padding-top: 0.85rem;
-  border-top: 1px solid var(--rule);
+  gap: 0.5rem;
+  padding: 0.65rem 0.9rem 0;
 }
-.overdue-line div {
-  display: grid;
-  gap: 0.2rem;
+.form-group {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-sm);
 }
-.overdue-line span {
-  font-size: 0.66rem;
-  color: var(--ink-3);
-}
-.overdue-line b {
-  font-size: 1rem;
-}
-
-.form-list {
-  display: flex;
-  flex-direction: column;
-}
-.form-row {
-  display: grid;
-  grid-template-columns: 5.4rem minmax(0, 1fr) 2.4rem 2.8rem;
-  align-items: center;
-  gap: 0.65rem;
-  padding: 0.44rem 0;
-  border-bottom: 1px solid var(--rule);
-}
-.form-row:last-child {
-  border-bottom: 0;
-}
-.f-label {
-  font-size: 0.72rem;
-  color: var(--ink-3);
-  white-space: nowrap;
-}
-.f-track {
-  height: 6px;
-  background: var(--surface-sunken);
-  border-radius: 99px;
-  overflow: hidden;
-}
-.f-track i {
-  display: block;
-  height: 100%;
-  background: var(--harbor);
-  opacity: 0.55;
-  border-radius: 99px;
-}
-.form-row b {
-  text-align: right;
-  font-size: 0.92rem;
-  font-variant-numeric: tabular-nums;
-}
-.form-row em {
-  text-align: right;
-  font-style: normal;
-  font-size: 0.7rem;
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-
-.mini-line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.1rem;
-  margin-top: auto;
-  padding-top: 0.7rem;
-  border-top: 1px solid var(--rule);
-  font-size: 0.72rem;
-  color: var(--ink-3);
-}
-.mini-line b {
-  color: var(--ink);
-  margin-left: 0.2rem;
-}
-
-.work-body {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1.25rem;
-}
-.work-block {
-  min-width: 0;
-}
-.work-title {
+.fg-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
+  margin-bottom: 0.25rem;
+}
+.fg-head b { font-size: 0.78rem; }
+.fg-head span { font-size: 0.68rem; color: var(--ink-3); }
+.fg-children {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.fg-chip {
+  padding: 0.1rem 0.35rem;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  font-size: 0.66rem;
+  color: var(--ink-2);
+  background: var(--surface-alt);
+}
+.fg-chip b { color: var(--ink); }
+.fg-empty { font-size: 0.66rem; color: var(--ink-3); }
+.multi-note {
+  margin: 0.55rem 0.9rem 0.65rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid #f0e0b8;
+  border-radius: var(--r-sm);
+  background: #fffaf0;
+  font-size: 0.68rem;
+  color: #7a5a12;
+}
+.empty {
+  padding: 0.6rem;
   font-size: 0.72rem;
   color: var(--ink-3);
-  margin-bottom: 0.35rem;
-}
-.work-title b {
-  color: var(--ink);
-  font-weight: 600;
-  font-size: 0.75rem;
-}
-.bars {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  align-items: end;
-  gap: 0.28rem;
-  height: 8.2rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--rule);
-}
-.bar-item {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-  height: 100%;
-  position: relative;
-}
-.bar-item i {
-  width: 100%;
-  max-width: 18px;
-  background: var(--harbor);
-  border-radius: 2px 2px 0 0;
-  min-height: 1px;
-}
-.bar-item i.teal {
-  background: var(--teal);
-}
-.bar-item span {
-  position: absolute;
-  bottom: -1rem;
-  font-size: 0.6rem;
-  color: var(--ink-3);
-}
-.work-foot {
-  margin-top: 1.1rem;
-  font-size: 0.68rem;
-  color: var(--ink-3);
-  line-height: 1.5;
-}
-
-@media (max-width: 1180px) {
-  .grid-main,
-  .grid-bottom {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .work-body {
-    grid-template-columns: 1fr;
-  }
 }
 </style>

@@ -1070,6 +1070,26 @@
    "Description": "预备党员",
    "CreateTime": "2026-11-29 21:06:00",
    "UpdateTime": "2026-11-29 21:06:00"
+  },
+  {
+   "Id": 94,
+   "ClassId": 9,
+   "ItemKey": "XT1003",
+   "ItemValue": "第三种形态",
+   "SortOrder": 3,
+   "Description": "第三种形态",
+   "CreateTime": "2026-11-29 21:58:00",
+   "UpdateTime": "2026-11-29 21:58:00"
+  },
+  {
+   "Id": 95,
+   "ClassId": 9,
+   "ItemKey": "XT1004",
+   "ItemValue": "第四种形态",
+   "SortOrder": 4,
+   "Description": "第四种形态",
+   "CreateTime": "2026-11-29 21:58:00",
+   "UpdateTime": "2026-11-29 21:58:00"
   }
  ],
  "complaints": [
