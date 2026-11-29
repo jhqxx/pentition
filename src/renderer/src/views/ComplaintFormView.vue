@@ -692,6 +692,7 @@ function revealField(selector: string): void {
 }
 
 async function save(): Promise<void> {
+  if (saving.value) return
   if (!form.ReceiveTime) {
     ElMessage.warning('请先填写接收时间')
     revealField('.fi-receive')
