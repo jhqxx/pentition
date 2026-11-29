@@ -830,7 +830,7 @@ const defaultRatios = (): Record<string, number> =>
 
 const colRatios = ref<Record<string, number>>(defaultRatios())
 const ratioStorageKey = computed(
-  () => `ui.colRatios.${route.path}${convertView.value ? ':convert' : ''}`,
+  () => `ui.colRatios.v2.${route.path}${convertView.value ? ':convert' : ''}`,
 )
 const tableAvail = ref(1000)
 
@@ -846,8 +846,13 @@ const colPx = computed<Record<string, number>>(() => {
     out[key] = width
     used += width
   }
-  // 钳制后的差额全部给摘要列；窄到最小值之和也放不下时，这一列先保底再允许横向滚动
-  out['摘要'] = Math.max(RATIO_COLS['摘要'].min, out['摘要'] + (avail - used))
+  // 保证各列宽度之和严格等于容器宽度：富余给摘要，不足则整体等比压缩
+  if (used > avail) {
+    const scale = avail / used
+    for (const key of RATIO_KEYS) out[key] = out[key] * scale
+  } else {
+    out['摘要'] += avail - used
+  }
   return out
 })
 
@@ -924,10 +929,15 @@ function captureRatios(): void {
     next[key] = (width / avail) * 100
     tracked += width
   }
-  if (!tracked) return
-  next['摘要'] = Math.max(1, (next['摘要'] ?? 21) + ((avail - tracked) / avail) * 100)
+  // 只按实际读到的列宽归一化，不再把“剩余宽度”硬塞给摘要列，避免拖一次就畸形
+  if (!tracked || tracked < avail * 0.5) return
   const sum = RATIO_KEYS.reduce((n, key) => n + (next[key] ?? 0), 0) || 100
-  for (const key of RATIO_KEYS) next[key] = ((next[key] ?? 0) / sum) * 100
+  for (const key of RATIO_KEYS) {
+    const ratio = ((next[key] ?? 0) / sum) * 100
+    next[key] = Math.min(40, Math.max(2, ratio))
+  }
+  const norm = RATIO_KEYS.reduce((n, key) => n + next[key], 0) || 100
+  for (const key of RATIO_KEYS) next[key] = (next[key] / norm) * 100
   colRatios.value = next
   saveRatios()
 }
