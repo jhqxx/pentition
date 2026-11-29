@@ -115,7 +115,7 @@
           <div class="target-sub">{{ targetSub(row) }}</div>
         </template>
       </el-table-column>
-      <el-table-column label="问题摘要" :width="flexW">
+      <el-table-column label="问题摘要" :min-width="flexW">
         <template #default="{ row }">
           <el-tooltip
             :content="tipOf(row.ProblemSummary)"
@@ -802,7 +802,7 @@ function saveColWidths(): void {
 
 
 /** 弹性列（问题摘要 / 被反映人）的宽度：容器宽度减去其余列，保证表格始终铺满 */
-const flexW = ref(120)
+const flexW = ref(180)
 
 function relayout(): void {
   tableRef.value?.doLayout?.()
