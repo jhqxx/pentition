@@ -46,13 +46,17 @@
             <h2 class="panel-title">数据维护</h2>
             <span class="state state-ok">备份 / 恢复</span>
           </header>
-          <p class="hint">
-            备份会在你选择的文件夹下生成 <span class="mono">petition-backup-时间戳</span>，内含数据库与附件；
-            恢复会覆盖当前数据库和附件，并在覆盖前自动留一份 <span class="mono">.pre-restore</span> 副本。
-          </p>
-          <div class="backup-actions">
-            <el-button :icon="FolderOpened" :loading="backingUp" @click="doBackup">备份数据</el-button>
-            <el-button :icon="Upload" :loading="restoring" @click="doRestore">恢复数据</el-button>
+          <div class="maintenance-body">
+            <p class="hint">
+              备份会在所选文件夹下生成 <span class="mono">petition-backup-年月日-时分秒</span> 文件夹，内含数据库与附件。
+            </p>
+            <p class="hint">
+              恢复会覆盖当前数据库和附件，覆盖前自动留一份 <span class="mono">.pre-restore</span> 副本，随后重启应用。
+            </p>
+            <div class="backup-actions">
+              <el-button :icon="FolderOpened" :loading="backingUp" @click="doBackup">备份数据</el-button>
+              <el-button :icon="Upload" :loading="restoring" @click="doRestore">恢复数据</el-button>
+            </div>
           </div>
         </section>
 
@@ -565,5 +569,7 @@ onMounted(load)
   color: var(--ink);
   word-break: break-all;
 }
+.maintenance-body { padding: 0.875rem 1rem 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.maintenance-body .hint { margin: 0; }
 .backup-actions { display: flex; gap: 0.5rem; padding-top: 0.25rem; }
 </style>
