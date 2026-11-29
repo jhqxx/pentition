@@ -31,7 +31,6 @@
       <article class="card">
         <header class="card-head">
           <h2>处置方式统计</h2>
-          <span class="card-note">{{ periodText }} · 线索 / 信访分层</span>
         </header>
         <div class="body table-wrap">
           <table class="rp-table">
@@ -88,10 +87,14 @@
               <div><span>已办结案件</span><b class="ok">{{ report.letter.done }}</b></div>
             </div>
           </div>
+          <div class="rate-line">
+            <span>办结率</span>
+            <i><b :style="{ width: `${completionRate}%` }" /></i>
+            <strong>{{ completionRate }}%</strong>
+          </div>
           <div class="overdue-line">
             <div><span>超期未处置</span><b class="danger">{{ report.clue.overdueIdle + report.letter.overdueIdle }}</b></div>
             <div><span>超期未办结</span><b class="danger">{{ report.clue.overdueOpen + report.letter.overdueOpen }}</b></div>
-            <div><span>办结率</span><b>{{ completionRate }}%</b></div>
           </div>
         </div>
       </article>
@@ -104,11 +107,12 @@
           <span class="card-note">按线索</span>
         </header>
         <div class="body">
-          <div class="form-grid">
-            <div v-for="(f, i) in forms" :key="f.label" class="form-cell">
-              <span>{{ f.label }}</span>
+          <div class="form-list">
+            <div v-for="f in forms" :key="f.label" class="form-row">
+              <span class="f-label">{{ f.label }}</span>
+              <div class="f-track"><i :style="{ width: `${formPct(f.value)}%` }" /></div>
               <b>{{ f.value }}</b>
-              <i :style="{ width: `${formPct(f.value)}%` }" />
+              <em>{{ formPct(f.value) }}%</em>
             </div>
           </div>
           <div class="mini-line">
@@ -329,19 +333,42 @@ onMounted(async () => {
 
 .grid-main {
   display: grid;
-  grid-template-columns: minmax(0, 2.25fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
   gap: 1rem;
 }
 .grid-bottom {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
   gap: 1rem;
+}
+.grid-main > .card,
+.grid-bottom > .card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.grid-main > .card > .body,
+.grid-bottom > .card > .body:not(.work-body) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
 }
 .card-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 0.7rem;
+}
+.card-head h2 {
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.card-note {
+  font-size: 0.7rem;
 }
 
 .table-wrap {
@@ -350,11 +377,22 @@ onMounted(async () => {
 }
 .rp-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 0.78rem;
 }
+.rp-table th:nth-child(1),
+.rp-table td:nth-child(1) { width: 34%; }
+.rp-table th:nth-child(2),
+.rp-table td:nth-child(2),
+.rp-table th:nth-child(3),
+.rp-table td:nth-child(3) { width: 13%; }
+.rp-table th:nth-child(4),
+.rp-table td:nth-child(4) { width: 14%; }
+.rp-table th:nth-child(5),
+.rp-table td:nth-child(5) { width: 26%; }
 .rp-table th {
-  padding: 0.45rem 0.6rem;
+  padding: 0.45rem 0.55rem;
   text-align: right;
   font-weight: 500;
   color: var(--ink-3);
@@ -366,7 +404,7 @@ onMounted(async () => {
   text-align: left;
 }
 .rp-table td {
-  padding: 0.48rem 0.6rem;
+  padding: 0.46rem 0.55rem;
   text-align: right;
   border-bottom: 1px solid var(--rule);
   font-variant-numeric: tabular-nums;
@@ -385,7 +423,7 @@ onMounted(async () => {
   background: var(--surface-alt);
 }
 .col-bar {
-  width: 34%;
+  width: auto;
 }
 .pct {
   display: flex;
@@ -452,11 +490,37 @@ onMounted(async () => {
 .overdue-line b.danger {
   color: var(--signal, #b45309);
 }
+.rate-line {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1.1rem;
+  font-size: 0.7rem;
+  color: var(--ink-3);
+}
+.rate-line > i {
+  flex: 1;
+  height: 6px;
+  background: var(--surface-sunken);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.rate-line > i b {
+  display: block;
+  height: 100%;
+  background: var(--harbor);
+  border-radius: 99px;
+}
+.rate-line strong {
+  font-size: 0.85rem;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
 .overdue-line {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.4rem;
-  margin-top: 0.9rem;
+  margin-top: auto;
   padding-top: 0.85rem;
   border-top: 1px solid var(--rule);
 }
@@ -472,41 +536,57 @@ onMounted(async () => {
   font-size: 1rem;
 }
 
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.5rem;
+.form-list {
+  display: flex;
+  flex-direction: column;
 }
-.form-cell {
-  position: relative;
+.form-row {
   display: grid;
-  gap: 0.25rem;
-  padding: 0.55rem 0.6rem 0.7rem;
-  background: var(--surface-alt);
-  border-radius: var(--r-sm);
+  grid-template-columns: 5.4rem minmax(0, 1fr) 2.4rem 2.8rem;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.44rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+.form-row:last-child {
+  border-bottom: 0;
+}
+.f-label {
+  font-size: 0.72rem;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.f-track {
+  height: 6px;
+  background: var(--surface-sunken);
+  border-radius: 99px;
   overflow: hidden;
 }
-.form-cell span {
-  font-size: 0.66rem;
-  color: var(--ink-3);
+.f-track i {
+  display: block;
+  height: 100%;
+  background: var(--harbor);
+  opacity: 0.55;
+  border-radius: 99px;
 }
-.form-cell b {
-  font-size: 1.15rem;
+.form-row b {
+  text-align: right;
+  font-size: 0.92rem;
   font-variant-numeric: tabular-nums;
 }
-.form-cell i {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  height: 3px;
-  background: var(--harbor);
-  opacity: 0.45;
+.form-row em {
+  text-align: right;
+  font-style: normal;
+  font-size: 0.7rem;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
 }
+
 .mini-line {
   display: flex;
   flex-wrap: wrap;
   gap: 1.1rem;
-  margin-top: 0.8rem;
+  margin-top: auto;
   padding-top: 0.7rem;
   border-top: 1px solid var(--rule);
   font-size: 0.72rem;
@@ -520,7 +600,7 @@ onMounted(async () => {
 .work-body {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 1rem;
+  gap: 1.25rem;
 }
 .work-block {
   min-width: 0;
@@ -543,7 +623,7 @@ onMounted(async () => {
   grid-template-columns: repeat(12, minmax(0, 1fr));
   align-items: end;
   gap: 0.28rem;
-  height: 8.5rem;
+  height: 8.2rem;
   padding-bottom: 1rem;
   border-bottom: 1px solid var(--rule);
 }
@@ -563,7 +643,7 @@ onMounted(async () => {
   min-height: 1px;
 }
 .bar-item i.teal {
-  background: #2f8f83;
+  background: var(--teal);
 }
 .bar-item span {
   position: absolute;
