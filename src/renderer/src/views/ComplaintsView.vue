@@ -2694,18 +2694,19 @@ onMounted(async () => {
   line-height: 1.35;
 }
 .summary-cell {
-  display: grid;
-  grid-template-columns: 5.6rem minmax(0, 1fr);
-  align-items: start;
-  gap: 0 0.4rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.18rem;
   min-width: 0;
 }
 .type-tag {
-  justify-self: start;
   max-width: 100%;
-  overflow: hidden;
+  height: auto;
+  padding: 0 0.3rem;
+  font-size: 0.6875rem;
+  line-height: 1.35;
   white-space: nowrap;
-  text-overflow: ellipsis;
   flex: none;
   height: 1.1rem;
   padding: 0 0.3rem;
