@@ -439,7 +439,7 @@ onMounted(() => loadClasses())
 }
 
 .pane-search {
-  padding: 0.65rem 0.75rem 0.55rem;
+  padding: 0.6rem 0 0.5rem;
 }
 .pane-search .el-input__wrapper {
   border-radius: 0.5rem;
