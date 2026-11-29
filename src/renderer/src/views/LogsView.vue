@@ -16,6 +16,7 @@
           end-placeholder="结束日期"
           unlink-panels
           class="w-range"
+          style="width: 14rem; flex: 0 0 14rem"
           @change="reload"
         />
         <el-input v-model="filter.user" placeholder="操作人" clearable class="w-36" @keyup.enter="reload" />
@@ -29,20 +30,20 @@
 
       <div ref="tableWrap" class="table-wrap">
       <el-table v-loading="loading" :data="rows" border stripe :height="tableHeight">
-        <el-table-column label="时间" width="168" class-name="cell-mono">
+        <el-table-column label="时间" width="160" class-name="cell-mono">
           <template #default="{ row }">{{ shortTime(row.OperationTime) }}</template>
         </el-table-column>
-        <el-table-column label="操作人" width="150">
+        <el-table-column label="操作人" width="140">
           <template #default="{ row }">
             {{ row.UserRealName || row.UserName }}
             <span class="role" v-if="row.UserRole === 'Admin' && row.UserRealName !== '系统管理员'">管理员</span>
           </template>
         </el-table-column>
-        <el-table-column prop="OperationType" label="类型" width="100" />
-        <el-table-column prop="OperationModule" label="模块" width="110" />
-        <el-table-column prop="OperationContent" label="内容" min-width="180" show-overflow-tooltip />
-        <el-table-column prop="TargetName" label="对象" width="130" show-overflow-tooltip />
-        <el-table-column prop="IPAddress" label="IP" width="122" class-name="cell-mono" show-overflow-tooltip />
+        <el-table-column prop="OperationType" label="类型" width="90" />
+        <el-table-column prop="OperationModule" label="模块" width="100" />
+        <el-table-column prop="OperationContent" label="内容" min-width="220" show-overflow-tooltip />
+        <el-table-column prop="TargetName" label="对象" width="110" show-overflow-tooltip />
+        <el-table-column prop="IPAddress" label="IP" width="118" class-name="cell-mono" show-overflow-tooltip />
         <template #empty>
           <div class="tbl-empty">
             <p>{{ hasLogFilter ? '没有符合条件的日志' : '暂无操作日志' }}</p>
@@ -208,17 +209,19 @@ onMounted(async () => {
 
 .toolbar {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-bottom: 0.75rem;
 }
 
-.w-36 { width: 9rem; }
+.w-36 { width: 6.5rem; flex: 0 0 6.5rem; }
 .w-range {
-  width: 16rem;
+  width: 14rem !important;
+  flex: 0 0 14rem !important;
 }
-.w-40 { width: 10rem; }
-.w-52 { width: 13rem; }
+.w-40 { width: 7rem; flex: 0 0 7rem; }
+.w-52 { width: 7.5rem; flex: 0 0 7.5rem; }
 
 .role {
   margin-left: 0.375rem;
