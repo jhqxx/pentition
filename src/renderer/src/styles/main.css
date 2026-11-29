@@ -1080,3 +1080,20 @@ body {
     break-inside: avoid;
   }
 }
+
+/* 关联线索下拉：宽度跟随输入框，选项两行，长摘要省略 */
+.assign-select-popper {
+  width: 30rem !important;
+  min-width: 0 !important;
+  max-width: 30rem !important;
+}
+
+.assign-select-popper .el-select-dropdown__wrap {
+  max-height: 20rem;
+}
+
+.assign-select-popper .el-select-dropdown__item {
+  height: auto;
+  padding: 0.375rem 0.75rem;
+  line-height: 1.4;
+}

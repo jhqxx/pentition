@@ -11,7 +11,6 @@
           仅看 {{ filter.code }}
           <el-button link type="primary" size="small" @click="clearCodeScope">取消</el-button>
         </span>
-        <span v-if="convertView" class="scope-chip">仅看由「转线索」生成的记录</span>
         <el-select v-if="!convertView" v-model="filter.disposeForm" placeholder="处置形态" clearable class="w-132" @change="reload">
           <el-option v-for="item in disposeOptions" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
@@ -39,19 +38,21 @@
           恢复 {{ selection.length }} 条
         </el-button>
         <el-button v-if="!filter.deleted && !convertView" :icon="Download" @click="openExport">导出</el-button>
-        <el-dropdown v-if="!convertView" trigger="click" @command="onPageCommand">
-          <el-button :icon="MoreFilled">更多</el-button>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item v-if="!isClue && !filter.deleted" command="import" :icon="Upload">导入 Excel</el-dropdown-item>
-              <el-dropdown-item v-if="!isClue && !filter.deleted" command="template" :icon="Document">下载导入模板</el-dropdown-item>
-              <el-dropdown-item v-if="!filter.deleted" command="print" :icon="Printer">打印台账</el-dropdown-item>
-              <el-dropdown-item command="recycle" :icon="RefreshLeft">
-                {{ filter.deleted ? '返回列表' : '回收站' }}
-              </el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
+        <template v-if="!convertView">
+          <el-dropdown v-if="pageCommands.length > 1" trigger="click" @command="onPageCommand">
+            <el-button :icon="MoreFilled">更多</el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item v-for="item in pageCommands" :key="item.cmd" :command="item.cmd" :icon="item.icon">
+                  {{ item.label }}
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+          <el-button v-else-if="pageCommands.length === 1" :icon="pageCommands[0].icon" @click="onPageCommand(pageCommands[0].cmd)">
+            {{ pageCommands[0].label }}
+          </el-button>
+        </template>
         <span v-if="selection.length" class="sel-chip">
           已选 {{ selection.length }} 条
           <el-button link type="primary" @click="clearSelection">清空</el-button>
@@ -163,12 +164,20 @@
           </el-tooltip>
         </template>
       </el-table-column>
-      <el-table-column label="操作" :width="filter.deleted ? 110 : 196" fixed="right" align="left" class-name="cell-actions">
+      <el-table-column label="操作" :width="filter.deleted ? 120 : isClue ? 140 : convertView ? 120 : 170" fixed="right" align="left" class-name="cell-actions">
         <template #default="{ row }">
           <template v-if="filter.deleted">
             <div class="act-line">
               <el-button link type="primary" @click="openDetail(row)">查看</el-button>
               <el-button link @click="restoreRow(row)">恢复</el-button>
+            </div>
+          </template>
+          <template v-else-if="isClue">
+            <div class="act-line">
+              <el-button link type="primary" @click="openHandle(row)">办理</el-button>
+              <el-button link type="primary" @click="openDetail(row)">查看</el-button>
+              <el-button link @click="openEdit(row)">编辑</el-button>
+              <el-button link type="danger" @click="removeRow(row)">删除</el-button>
             </div>
           </template>
           <template v-else>
@@ -226,7 +235,7 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="操作" :width="cw('操作', 170)" fixed="right" align="left" class-name="cell-actions">
+        <el-table-column label="操作" :width="cw('操作', 120)" fixed="right" align="left" class-name="cell-actions">
           <template #default="{ row }">
             <el-button link type="primary" @click="openDetail(row)">查看</el-button>
             <el-button v-if="row.ParentCode" link type="danger" @click="cancelConvert(row)">取消转线索</el-button>
@@ -618,16 +627,32 @@
 
     <el-dialog v-model="assignVisible" title="关联线索" width="32rem">
       <p class="assign-hint">已选 {{ assignCodes.length }} 件信访件。选择一条问题线索作为主单。</p>
-      <el-select v-model="assignClue" filterable clearable placeholder="搜索编号 / 被反映人 / 摘要" class="assign-select">
+      <el-select
+        v-model="assignClue"
+        filterable
+        clearable
+        fit-input-width
+        popper-class="assign-select-popper"
+        placeholder="搜索编号 / 被反映人 / 摘要"
+        class="assign-select"
+      >
         <el-option v-for="item in clueChoices" :key="item.code" :label="`${item.code} · ${item.name}`" :value="item.code">
-          <span class="mono">{{ item.code }}</span>
-          <span class="assign-summary">{{ item.name }} {{ item.summary ? '· ' + item.summary : '' }}</span>
+          <div class="assign-opt">
+            <div class="assign-opt-top">
+              <span class="assign-code mono">{{ item.code }}</span>
+              <span class="assign-name">{{ item.name }}</span>
+            </div>
+            <div v-if="item.summary" class="assign-summary">{{ item.summary }}</div>
+          </div>
         </el-option>
       </el-select>
       <template #footer>
-        <el-button @click="assignVisible = false">取消</el-button>
-        <el-button :disabled="!assignClue" type="primary" @click="confirmAssign">关联</el-button>
-        <el-button @click="detachAssign">取消关联</el-button>
+        <div class="assign-footer">
+          <el-button v-if="assignExisting" link type="danger" @click="detachAssign">解除当前关联</el-button>
+          <span class="assign-spacer"></span>
+          <el-button @click="assignVisible = false">取消</el-button>
+          <el-button :disabled="!assignClue" type="primary" @click="confirmAssign">关联</el-button>
+        </div>
       </template>
     </el-dialog>
   </div>
@@ -654,6 +679,17 @@ const allowUnlink = ref(true)
 /** 从「案件管理 / 未完结、已完结」进来时，页面锁定在该状态，不再给切换条件 */
 const statusLocked = computed(() => route.query.completed === '否' || route.query.completed === '是')
 
+const pageCommands = computed<Array<{ cmd: string; label: string; icon: any }>>(() => {
+  const items: Array<{ cmd: string; label: string; icon: any }> = []
+  if (!isClue.value && !filter.deleted) {
+    items.push({ cmd: 'import', label: '导入 Excel', icon: Upload })
+    items.push({ cmd: 'template', label: '下载导入模板', icon: Document })
+  }
+  if (!filter.deleted) items.push({ cmd: 'print', label: '打印台账', icon: Printer })
+  items.push({ cmd: 'recycle', label: filter.deleted ? '返回列表' : '回收站', icon: RefreshLeft })
+  return items
+})
+
 const pageTitle = computed(() => {
   if (route.query.deleted === '1') return '回收站'
   if (route.query.completed === '否') return '未完结'
@@ -675,6 +711,7 @@ const clueChoices = ref<Array<{ code: string; name: string; summary: string }>>(
 const assignVisible = ref(false)
 const assignCodes = ref<string[]>([])
 const assignClue = ref('')
+const assignExisting = ref('')
 const total = ref(0)
 const page = ref(1)
 const pageSize = ref(20)
@@ -1223,7 +1260,8 @@ async function openAssign(row: Row): Promise<void> {
     const res = await window.api.complaints.clueOptions()
     if (res?.ok) clueChoices.value = res.data
   }
-  assignClue.value = (row?.ParentCode as string) ?? ''
+  assignExisting.value = (row?.ParentCode as string) ?? ''
+  assignClue.value = assignExisting.value
   assignVisible.value = true
 }
 
@@ -2202,10 +2240,52 @@ onMounted(async () => {
   width: 100%;
 }
 
-.assign-summary {
-  margin-left: 0.5rem;
-  color: var(--ink-3);
+.assign-footer {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.assign-spacer {
+  flex: 1;
+}
+
+.assign-opt {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+  padding: 0.125rem 0;
+}
+
+.assign-opt-top {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.assign-code {
+  flex: none;
+  font-size: 0.75rem;
+  color: var(--ink-2);
+}
+
+.assign-name {
+  min-width: 0;
+  overflow: hidden;
   font-size: 0.8125rem;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assign-summary {
+  overflow: hidden;
+  font-size: 0.75rem;
+  color: var(--ink-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .row-more { margin-left: 0.5rem; }
