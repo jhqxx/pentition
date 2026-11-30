@@ -116,8 +116,6 @@ jobs:
       - run: pnpm build
       - name: 打包 macOS（dmg arm64，未签名）
         run: pnpm exec electron-builder --mac --arm64 --publish never
-      - name: 生成 macOS 绿色版（app + data 压缩包）
-        run: node scripts/package-portable.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: Petition-macOS-${{ needs.verify.outputs.version }}
@@ -125,7 +123,6 @@ jobs:
             release/*.dmg
             release/*.blockmap
             release/*.yml
-            release/*-portable.zip
           if-no-files-found: error
 
   release:
