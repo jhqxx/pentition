@@ -1401,7 +1401,7 @@ export interface StatsOverview {
   completionRate: number
   reportCount: number
   accusationCount: number
-  unconverted: number
+  converted: number
 }
 
 type Period = { start: number; end: number; prefix: string }
@@ -1464,7 +1464,7 @@ function computeOverview(rows: ComplaintRow[]): StatsOverview {
     completionRate: xsTotal ? Math.round((completed / xsTotal) * 10000) / 100 : 0,
     reportCount: count(rows, (r) => dictIs('举报形式', r.ReportForm, 'JB1001')),
     accusationCount: count(rows, (r) => dictIs('举报形式', r.ReportForm, 'JB1002')),
-    unconverted: count(letters, (r) => !String(r.ParentCode ?? '').trim()),
+    converted: count(letters, (r) => String(r.ConvertedTime ?? '').trim() !== ''),
   }
 }
 

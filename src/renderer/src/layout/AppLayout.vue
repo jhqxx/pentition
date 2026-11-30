@@ -538,14 +538,14 @@ async function loadNavCounts(): Promise<void> {
     xsTotal: number
     processing: number
     completed: number
-    unconverted: number
+    converted: number
   }
   navCounts.value = {
     letters: d.xfTotal ?? 0,
     clues: d.xsTotal ?? 0,
     open: d.processing ?? 0,
     done: d.completed ?? 0,
-    convert: d.unconverted ?? 0
+    convert: d.converted ?? 0
   }
 }
 
