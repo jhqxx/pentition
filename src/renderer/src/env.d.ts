@@ -154,10 +154,12 @@ interface Window {
     }
     settings: {
       get: () => Promise<AnyResult>
-      pick: (kind: 'db' | 'attachments') => Promise<AnyResult>
+      pick: (kind: 'db' | 'attachments' | 'import' | 'export') => Promise<AnyResult>
       save: (payload: {
         dbPath: string
         attachmentsDir: string
+        importDir?: string
+        exportDir?: string
         letterSlaDays?: number
         clueSlaDays?: number
         soonDays?: number
@@ -171,7 +173,7 @@ interface Window {
       restore: () => Promise<AnyResult<{ path: string; safetyCopy: string }>>
     }
     app: {
-      reveal: (target: 'db' | 'attachments' | 'downloads') => Promise<AnyResult<boolean>>
+      reveal: (target: 'db' | 'attachments' | 'downloads' | 'import' | 'export') => Promise<AnyResult<boolean>>
       meta: () => Promise<AnyResult>
     }
   }

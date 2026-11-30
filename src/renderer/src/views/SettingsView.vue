@@ -36,6 +36,33 @@
             </p>
           </div>
 
+
+          <div class="field">
+            <span class="field-label">导入文件目录</span>
+            <el-input v-model="form.importDir" class="path" readonly placeholder="未设置">
+              <template #append>
+                <el-button :icon="FolderOpened" @click="pick('import')">选择目录</el-button>
+              </template>
+            </el-input>
+            <p class="hint">
+              默认 <span class="mono">{{ defaults.importDir }}</span>；导入的 Excel 会按「导入-原文件名-年月日-时分秒」归档到这里。
+              <el-button link type="primary" @click="reveal('import')">打开目录</el-button>
+            </p>
+          </div>
+
+          <div class="field">
+            <span class="field-label">导出文件目录</span>
+            <el-input v-model="form.exportDir" class="path" readonly placeholder="未设置">
+              <template #append>
+                <el-button :icon="FolderOpened" @click="pick('export')">选择目录</el-button>
+              </template>
+            </el-input>
+            <p class="hint">
+              默认 <span class="mono">{{ defaults.exportDir }}</span>；台账、日志、统计报表按「前缀-年月日-时分秒」命名后存到这里。
+              <el-button link type="primary" @click="reveal('export')">打开目录</el-button>
+            </p>
+          </div>
+
           <el-checkbox v-model="form.copyData" :disabled="!dbChanged" class="check-line">
             迁移时复制当前数据库到新位置（不勾选则在新位置建一个空库）
           </el-checkbox>
@@ -167,9 +194,9 @@ const restoring = ref(false)
 const userData = ref('')
 const meta = reactive<Record<string, string>>({})
 const DEFAULTS = { letterSlaDays: 60, clueSlaDays: 60, soonDays: 15, disposeDays: 30, allowUnlinkClue: true }
-const defaults = reactive({ dbPath: '', attachmentsDir: '', ...DEFAULTS })
-const current = reactive({ dbPath: '', attachmentsDir: '', ...DEFAULTS })
-const form = reactive({ dbPath: '', attachmentsDir: '', ...DEFAULTS, copyData: true })
+const defaults = reactive({ dbPath: '', attachmentsDir: '', importDir: '', exportDir: '', ...DEFAULTS })
+const current = reactive({ dbPath: '', attachmentsDir: '', importDir: '', exportDir: '', ...DEFAULTS })
+const form = reactive({ dbPath: '', attachmentsDir: '', importDir: '', exportDir: '', ...DEFAULTS, copyData: true })
 
 const dbChanged = computed(() => form.dbPath.trim() !== current.dbPath)
 
@@ -178,6 +205,8 @@ function snapshot(): string {
   return JSON.stringify({
     dbPath: form.dbPath,
     attachmentsDir: form.attachmentsDir,
+    importDir: form.importDir,
+    exportDir: form.exportDir,
     letterSlaDays: form.letterSlaDays,
     clueSlaDays: form.clueSlaDays,
     soonDays: form.soonDays,
@@ -250,6 +279,8 @@ async function load(): Promise<void> {
   Object.assign(current, {
     dbPath: res.data.dbPath,
     attachmentsDir: res.data.attachmentsDir,
+    importDir: res.data.importDir,
+    exportDir: res.data.exportDir,
     letterSlaDays: res.data.letterSlaDays ?? 60,
     clueSlaDays: res.data.clueSlaDays ?? 60,
     soonDays: res.data.soonDays ?? 30,
@@ -260,6 +291,8 @@ async function load(): Promise<void> {
   Object.assign(form, {
     dbPath: res.data.dbPath,
     attachmentsDir: res.data.attachmentsDir,
+    importDir: res.data.importDir,
+    exportDir: res.data.exportDir,
     letterSlaDays: res.data.letterSlaDays ?? 60,
     clueSlaDays: res.data.clueSlaDays ?? 60,
     soonDays: res.data.soonDays ?? 30,
@@ -273,12 +306,12 @@ async function load(): Promise<void> {
   if (info?.ok) Object.assign(meta, info)
 }
 
-async function reveal(target: 'db' | 'attachments'): Promise<void> {
+async function reveal(target: 'db' | 'attachments' | 'import' | 'export'): Promise<void> {
   const res = await window.api.app.reveal(target)
   if (!res?.ok) ElMessage.error(res?.error ?? '打开失败')
 }
 
-async function pick(kind: 'db' | 'attachments'): Promise<void> {
+async function pick(kind: 'db' | 'attachments' | 'import' | 'export'): Promise<void> {
   const res = await window.api.settings.pick(kind)
   if (!res?.ok) {
     ElMessage.error(res?.error ?? '选择目录失败')
@@ -286,12 +319,16 @@ async function pick(kind: 'db' | 'attachments'): Promise<void> {
   }
   if (!res.data) return
   if (kind === 'db') form.dbPath = res.data
+  else if (kind === 'import') form.importDir = res.data
+  else if (kind === 'export') form.exportDir = res.data
   else form.attachmentsDir = res.data
 }
 
 function resetDefaults(): void {
   form.dbPath = defaults.dbPath
   form.attachmentsDir = defaults.attachmentsDir
+  form.importDir = defaults.importDir
+  form.exportDir = defaults.exportDir
   form.letterSlaDays = defaults.letterSlaDays
   form.clueSlaDays = defaults.clueSlaDays
   form.soonDays = defaults.soonDays
@@ -323,6 +360,8 @@ async function save(): Promise<void> {
     const res = await window.api.settings.save({
       dbPath: form.dbPath,
       attachmentsDir: form.attachmentsDir,
+      importDir: form.importDir,
+      exportDir: form.exportDir,
       letterSlaDays: form.letterSlaDays,
       clueSlaDays: form.clueSlaDays,
       soonDays: form.soonDays,

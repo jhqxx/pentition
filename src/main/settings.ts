@@ -7,6 +7,10 @@ export interface AppSettings {
   dbPath: string
   /** 附件目录；相对路径以数据目录为基准，留空表示 Attachments */
   attachmentsDir: string
+  /** Excel 导入文件归档目录；默认 Attachments/导入 */
+  importDir: string
+  /** 导出文件默认目录；默认 Attachments/导出 */
+  exportDir: string
   /** 信访件未填「办理期限」时，按接收时间 + 该天数推算期限 */
   letterSlaDays: number
   /** 问题线索未填「办理期限」时，按接收时间 + 该天数推算期限 */
@@ -62,6 +66,8 @@ export function defaults(): AppSettings {
   return {
     dbPath: 'petition.db',
     attachmentsDir: 'Attachments',
+    importDir: 'Attachments/导入',
+    exportDir: 'Attachments/导出',
     letterSlaDays: SLA_DEFAULT_DAYS,
     clueSlaDays: CLUE_SLA_DEFAULT_DAYS,
     soonDays: SOON_DEFAULT_DAYS,
@@ -78,6 +84,8 @@ export function readSettings(): AppSettings {
     return {
       dbPath: parsed.dbPath?.trim() ? toRelative(parsed.dbPath) : fallback.dbPath,
       attachmentsDir: parsed.attachmentsDir?.trim() ? toRelative(parsed.attachmentsDir) : fallback.attachmentsDir,
+      importDir: parsed.importDir?.trim() ? toRelative(parsed.importDir) : fallback.importDir,
+      exportDir: parsed.exportDir?.trim() ? toRelative(parsed.exportDir) : fallback.exportDir,
       letterSlaDays: clampDays(parsed.letterSlaDays, fallback.letterSlaDays),
       clueSlaDays: clampDays(parsed.clueSlaDays, fallback.clueSlaDays),
       soonDays: clampDays(parsed.soonDays, fallback.soonDays),
@@ -89,10 +97,32 @@ export function readSettings(): AppSettings {
   }
 }
 
+/** 解析并确保导入/导出目录存在 */
+export function resolveIoDir(kind: 'import' | 'export'): string {
+  const settings = readSettings()
+  const dir = resolvePath(kind === 'import' ? settings.importDir : settings.exportDir)
+  fs.mkdirSync(dir, { recursive: true })
+  return dir
+}
+
+/** 统一命名规则：前缀-YYYYMMDD-HHmmss.扩展名 */
+export function stampedName(prefix: string, ext: string, date = new Date()): string {
+  const p = (n: number): string => String(n).padStart(2, '0')
+  const stamp = `${date.getFullYear()}${p(date.getMonth() + 1)}${p(date.getDate())}-${p(date.getHours())}${p(date.getMinutes())}${p(date.getSeconds())}`
+  return `${prefix}-${stamp}.${ext}`
+}
+
+/** 去掉文件名里的路径分隔符与控制字符 */
+export function safeFileName(value: string): string {
+  return value.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 120)
+}
+
 export function writeSettings(next: AppSettings): AppSettings {
   const normalized: AppSettings = {
     dbPath: toRelative(next.dbPath.trim() || defaults().dbPath),
     attachmentsDir: toRelative(next.attachmentsDir.trim() || defaults().attachmentsDir),
+    importDir: toRelative(next.importDir?.trim() || defaults().importDir),
+    exportDir: toRelative(next.exportDir?.trim() || defaults().exportDir),
     letterSlaDays: clampDays(next.letterSlaDays, SLA_DEFAULT_DAYS),
     clueSlaDays: clampDays(next.clueSlaDays, CLUE_SLA_DEFAULT_DAYS),
     soonDays: clampDays(next.soonDays, SOON_DEFAULT_DAYS),

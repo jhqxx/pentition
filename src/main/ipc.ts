@@ -9,7 +9,7 @@ import {
   parseComplaintWorkbook,
 } from './excel'
 import { complaintPrintHtml, listPrintHtml } from './print'
-import { copyDatabase, defaults, readSettings, writeSettings } from './settings'
+import { copyDatabase, defaults, readSettings, resolveIoDir, safeFileName, stampedName, writeSettings } from './settings'
 import { createBackup, restoreBackup } from './backup'
 import { clearLogin, readLogin, saveLogin } from './credentials'
 import { LOGIN_MIN, LOGIN_SIZE, WORK_MIN, WORK_SIZE, resizeTo } from './windowSizes'
@@ -115,7 +115,7 @@ const IMPORT_DICT_FIELDS: Array<[string, string, boolean]> = [
 function importDictError(data: Record<string, string | null>): string {
   const categoryRaw = String(data.Category ?? '').trim()
   if (categoryRaw) {
-    const category = ({ '0': '0', '1': '1', '线索': '0', '信访': '1', '信访件': '1', '信访举报': '1' } as Record<string, string>)[categoryRaw]
+    const category = ({ '0': '0', '1': '1', '线索': '0', '问题线索': '0', '信访': '1', '信访件': '1', '信访举报': '1' } as Record<string, string>)[categoryRaw]
     if (!category) return `信访类别「${categoryRaw}」只能是线索/信访（或 0/1）`
     data.Category = category
   }
@@ -904,17 +904,19 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
 
   ipcMain.handle('import:template', async () => {
     requireUser()
-    return saveWorkbook(`信访线索导入模板-${stamp()}.xlsx`, buildImportTemplate(), {
+    return saveWorkbook(stampedName('信访线索导入模板', 'xlsx'), buildImportTemplate(), {
       module: '信访管理',
       content: '下载 Excel 导入模板',
-    })
+    }, 'import')
   })
 
   ipcMain.handle('import:complaints', async () => {
     const user = requireUser()
     const win = getWindow()
+    const importDir = resolveIoDir('import')
     const options = {
       properties: ['openFile' as const],
+      defaultPath: importDir,
       filters: [{ name: 'Excel 工作簿', extensions: ['xlsx', 'xls'] }],
     }
     const override = process.env.MALL_TEST_HOOKS === '1' ? process.env.MALL_IMPORT_FILE : undefined
@@ -926,12 +928,25 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     if (picked.canceled || !picked.filePaths.length) {
       return ok({ imported: 0, skipped: 0, failed: 0, canceled: true, errors: [] as string[] })
     }
-    const file = picked.filePaths[0]
+    const source = picked.filePaths[0]
     let parsed
     try {
-      parsed = parseComplaintWorkbook(fs.readFileSync(file))
+      parsed = parseComplaintWorkbook(fs.readFileSync(source))
     } catch (error) {
       return fail((error as Error).message)
+    }
+    // 解析通过后再按命名规则归档，失败的文件不落盘
+    const archived = path.join(
+      importDir,
+      stampedName(`导入-${safeFileName(path.parse(source).name)}`, path.extname(source).replace(/^\./, '') || 'xlsx'),
+    )
+    let file = source
+    try {
+      fs.mkdirSync(importDir, { recursive: true })
+      if (path.resolve(source) !== path.resolve(archived)) fs.copyFileSync(source, archived)
+      file = archived
+    } catch {
+      file = source
     }
     let imported = 0
     let skipped = 0
@@ -1010,10 +1025,11 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     filename: string,
     buffer: Buffer,
     meta: { module: string; content: string },
+    target: 'import' | 'export' = 'export',
   ): Promise<{ ok: true; data: string | null }> {
     const user = requireUser()
-    // 直接写到「下载」目录：原生保存框在部分 macOS 环境下不弹出/被遮挡，用户会以为点击没反应
-    const dir = app.getPath('downloads')
+    // 默认写到「附件目录/导出」；原生保存框在部分 macOS 环境下不弹出/被遮挡，用户会以为点击没反应
+    const dir = resolveIoDir(target)
     let filePath = path.join(dir, filename)
     const base = filename.replace(/\.xlsx$/i, '')
     for (let i = 2; fs.existsSync(filePath); i += 1) filePath = path.join(dir, `${base} (${i}).xlsx`)
@@ -1074,7 +1090,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
       const buffer = buildComplaintWorkbook(codes, category, filter, columns)
       const label = category === '0' ? '线索' : '信访记录'
       const scope = columns?.length ? `${columns.length} 列` : '全部列'
-      return saveWorkbook(`${label}数据-${stamp()}.xlsx`, buffer, {
+      return saveWorkbook(stampedName(`${label}数据`, 'xlsx'), buffer, {
         module: category === '0' ? '线索管理' : '信访管理',
         content: codes?.length
           ? `导出选中${label} ${codes.length} 条（${scope}）`
@@ -1085,7 +1101,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
 
   ipcMain.handle('export:logs', async (_e, filter) => {
     const buffer = buildLogWorkbook(filter ?? {})
-    return saveWorkbook(`操作日志-${stamp()}.xlsx`, buffer, {
+    return saveWorkbook(stampedName('操作日志', 'xlsx'), buffer, {
       module: '操作日志',
       content: '导出操作日志',
     })
@@ -1093,7 +1109,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
 
   ipcMain.handle('export:stats', async () => {
     const buffer = buildStatsWorkbook()
-    return saveWorkbook(`信访统计报表-${stamp()}.xlsx`, buffer, {
+    return saveWorkbook(stampedName('信访统计报表', 'xlsx'), buffer, {
       module: '首页统计',
       content: '导出统计报表',
     })
@@ -1113,7 +1129,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
       pageSize: 'A3',
       margins: { top: 0.25, bottom: 0.25, left: 0.25, right: 0.25 },
     })
-    const filePath = path.join(app.getPath('downloads'), `信访统计报表-${stamp()}.pdf`)
+    const filePath = path.join(resolveIoDir('export'), stampedName('首页统计报表', 'pdf'))
     fs.writeFileSync(filePath, pdf)
     const user = requireUser()
     addLog({
@@ -1188,10 +1204,16 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     return ok({ ...current, defaults: defaults(), userData: app.getPath('userData') })
   })
 
-  ipcMain.handle('settings:pick', async (_e, kind: 'db' | 'attachments') => {
+  ipcMain.handle('settings:pick', async (_e, kind: 'db' | 'attachments' | 'import' | 'export') => {
     requireUser()
+    const titles: Record<typeof kind, string> = {
+      db: '选择数据库目录',
+      attachments: '选择附件目录',
+      import: '选择导入文件目录',
+      export: '选择导出文件目录',
+    }
     const result = await dialog.showOpenDialog({
-      title: kind === 'db' ? '选择数据库目录' : '选择附件目录',
+      title: titles[kind],
       properties: ['openDirectory', 'createDirectory'],
     })
     if (result.canceled || !result.filePaths.length) return ok(null)
@@ -1206,6 +1228,8 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
       payload: {
         dbPath: string
         attachmentsDir: string
+        importDir?: string
+        exportDir?: string
         letterSlaDays?: number
         clueSlaDays?: number
         soonDays?: number
@@ -1219,6 +1243,8 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
       const next = {
         dbPath: payload.dbPath?.trim() || before.dbPath,
         attachmentsDir: payload.attachmentsDir?.trim() || before.attachmentsDir,
+        importDir: payload.importDir?.trim() || before.importDir,
+        exportDir: payload.exportDir?.trim() || before.exportDir,
         letterSlaDays: payload.letterSlaDays ?? before.letterSlaDays,
         clueSlaDays: payload.clueSlaDays ?? before.clueSlaDays,
         soonDays: payload.soonDays ?? before.soonDays,
@@ -1246,7 +1272,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
           userRole: user.role,
           operationType: '设置',
           operationModule: '系统设置',
-          operationContent: `数据库 ${current.dbFile}；附件目录 ${current.attachmentsDir}`,
+          operationContent: `数据库 ${current.dbFile}；附件目录 ${current.attachmentsDir}；导入 ${next.importDir}；导出 ${next.exportDir}`,
           targetId: current.dbFile,
           ipAddress: localIp(),
         })
@@ -1260,7 +1286,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
   )
 
   // 打开数据所在目录：数据库用「在 Finder 中显示」，附件目录直接打开
-  ipcMain.handle('app:reveal', async (_e, target: 'db' | 'attachments' | 'downloads') => {
+  ipcMain.handle('app:reveal', async (_e, target: 'db' | 'attachments' | 'downloads' | 'import' | 'export') => {
     requireUser()
     try {
       const paths = getPaths()
@@ -1268,7 +1294,14 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
         shell.showItemInFolder(paths.dbFile)
         return ok(true)
       }
-      const dir = target === 'downloads' ? app.getPath('downloads') : paths.attachmentsDir
+      const dir =
+        target === 'downloads'
+          ? app.getPath('downloads')
+          : target === 'import'
+            ? resolveIoDir('import')
+            : target === 'export'
+              ? resolveIoDir('export')
+              : paths.attachmentsDir
       fs.mkdirSync(dir, { recursive: true })
       const error = await shell.openPath(dir)
       return error ? fail(error) : ok(true)

@@ -120,10 +120,12 @@ const api = {
   },
   settings: {
     get: () => invoke('settings:get'),
-    pick: (kind: 'db' | 'attachments') => invoke('settings:pick', kind),
+    pick: (kind: 'db' | 'attachments' | 'import' | 'export') => invoke('settings:pick', kind),
     save: (payload: {
       dbPath: string
       attachmentsDir: string
+      importDir?: string
+      exportDir?: string
       letterSlaDays?: number
       clueSlaDays?: number
       soonDays?: number
@@ -136,7 +138,7 @@ const api = {
     restore: () => invoke('backup:restore'),
   },
   app: {
-    reveal: (target: 'db' | 'attachments' | 'downloads') => invoke('app:reveal', target),
+    reveal: (target: 'db' | 'attachments' | 'downloads' | 'import' | 'export') => invoke('app:reveal', target),
   meta: () => invoke('app:meta'),
   },
 }

@@ -38,6 +38,8 @@ fs.writeFileSync(
     {
       dbPath: 'petition.db',
       attachmentsDir: 'Attachments',
+    importDir: 'Attachments/导入',
+    exportDir: 'Attachments/导出',
       letterSlaDays: 60,
       clueSlaDays: 60,
       soonDays: 15,
