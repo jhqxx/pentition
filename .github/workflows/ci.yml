@@ -76,6 +76,8 @@ jobs:
       - run: pnpm build
       - name: 打包 Windows（nsis + portable）
         run: pnpm exec electron-builder --win nsis portable --x64 --publish never
+      - name: 生成 Windows 绿色版（exe + data 压缩包）
+        run: node scripts/package-portable-win.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: Petition-Windows-${{ needs.verify.outputs.version }}
@@ -83,6 +85,7 @@ jobs:
             release/*.exe
             release/*.blockmap
             release/*.yml
+            release/*-win-x64-portable.zip
           if-no-files-found: error
 
   build-macos:
