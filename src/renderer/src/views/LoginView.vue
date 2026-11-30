@@ -81,7 +81,7 @@
           <el-button class="submit" :loading="loading" native-type="submit">登 录</el-button>
         </el-form>
 
-        <div class="demo"><span class="tagx">体验账号</span><code>admin</code><i>/</i><code>admin123</code></div>
+        <div class="demo"><span class="tagx">初始默认账户</span><code>admin</code><i>/</i><code>admin123</code></div>
         <div class="trust">
           <svg viewBox="0 0 24 24" fill="none"><path d="M12 3l7 3v5c0 4.4-3 8-7 10-4-2-7-5.6-7-10V6l7-3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.2 12l2 2 3.6-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           数据加密保存在本机 · 断网可用<span class="ver">v{{ version }}</span>
