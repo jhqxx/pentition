@@ -13,29 +13,11 @@
         <div class="vlines"></div>
         <div class="arcs"><i></i><i></i><i></i></div>
         <div class="hero-in">
-          <div class="brandmark"><img :src="logoApp" alt="审查调查工作平台" /></div>
           <h1>审查调查工作平台</h1>
-          <p class="tag">信访 · 线索 · 案件 一体化办理</p>
-        </div>
-        <div class="metas">
-          <div class="m"><b>本地部署</b><span>数据不出内网</span></div>
-          <div class="sep"></div>
-          <div class="m"><b>离线可用</b><span>断网不影响办理</span></div>
-          <div class="sep"></div>
-          <div class="m"><b>全程留痕</b><span>操作可追溯导出</span></div>
         </div>
       </section>
 
-      <section class="intro">
-        <h2>一件信访，全程有据可查</h2>
-        <p class="lead">受理、流转、办结、归档都在同一个工作台完成，责任到人、节点留痕。</p>
-        <ul class="caps">
-          <li><span class="no">01</span><div class="txt"><b>信访登记</b><span>来访、来信、网络件统一受理</span></div></li>
-          <li><span class="no">02</span><div class="txt"><b>线索流转</b><span>分级办理，节点与时限自动提示</span></div></li>
-          <li><span class="no">03</span><div class="txt"><b>案件归档</b><span>处置结果沉淀为完整卷宗</span></div></li>
-          <li><span class="no">04</span><div class="txt"><b>台账导出</b><span>按月生成报表，一键导出归档</span></div></li>
-        </ul>
-      </section>
+
 
       <section class="card">
         <div class="card-head">
@@ -315,47 +297,28 @@ async function submit(): Promise<void> {
 .arcs i:nth-child(1) { width: 560px; height: 560px; }
 .arcs i:nth-child(2) { width: 440px; height: 440px; border-color: rgba(255, 255, 255, 0.12); }
 .arcs i:nth-child(3) { width: 320px; height: 320px; border-color: rgba(255, 255, 255, 0.09); }
-.hero-in { position: absolute; left: 52px; top: 40px; right: 430px; z-index: 2; color: #fff; }
-.brandmark {
-  width: 58px;
-  height: 58px;
-  border-radius: 14px;
-  background: #fff;
+.hero-in {
+  position: absolute;
+  left: 0;
+  right: 430px;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  color: #fff;
   display: grid;
   place-items: center;
-  box-shadow: 0 10px 22px -8px rgba(0, 0, 0, 0.35);
-  margin-bottom: 18px;
 }
-.brandmark img { width: 36px; height: 36px; display: block; }
-.hero h1 { font-size: 42px; font-weight: 600; letter-spacing: 0.05em; line-height: 1.06; color: #fff; margin: 0; }
-.hero .tag { margin: 14px 0 0; font-size: 13.5px; letter-spacing: 0.34em; color: #d3e6f4; font-weight: 400; }
-.metas {
-  position: absolute;
-  left: 52px;
-  right: 430px;
-  bottom: 34px;
-  display: flex;
-  gap: 26px;
-  z-index: 2;
-  padding-top: 18px;
-  border-top: 1px solid rgba(255, 255, 255, 0.18);
+.hero h1 {
+  font-size: 50px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  line-height: 1.1;
+  color: #fff;
+  margin: 0;
+  text-align: center;
+  white-space: nowrap;
 }
-.metas .m { display: flex; flex-direction: column; gap: 5px; }
-.metas .m b { font-size: 13px; font-weight: 600; color: #fff; letter-spacing: 0.04em; }
-.metas .m span { font-size: 10.5px; color: #d6e9f7; letter-spacing: 0.04em; }
-.metas .sep { width: 1px; background: rgba(255, 255, 255, 0.22); }
 
-/* intro */
-.intro { position: absolute; left: 52px; top: 356px; width: 404px; }
-.intro h2 { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: 0.02em; color: var(--ink); line-height: 1.3; }
-.intro .lead { margin: 8px 0 0; font-size: 12.5px; line-height: 1.95; color: var(--ink3); letter-spacing: 0.01em; }
-.caps { margin: 16px 0 0; padding: 0; border-top: 1px solid var(--rule2); }
-.caps li { list-style: none; display: flex; align-items: flex-start; gap: 16px; padding: 10px 2px; border-bottom: 1px solid var(--rule); }
-.caps .no { font-family: 'SF Mono', Menlo, monospace; font-size: 10.5px; letter-spacing: 0.08em; color: var(--blue2); padding-top: 2px; width: 20px; flex: none; }
-.caps .txt b { display: block; font-size: 13px; font-weight: 600; color: var(--ink2); letter-spacing: 0.02em; }
-.caps .txt span { display: block; margin-top: 3px; font-size: 11px; color: var(--ink3); }
-
-/* card */
 .card {
   position: absolute;
   right: 44px;
@@ -368,6 +331,9 @@ async function submit(): Promise<void> {
   padding: 32px 38px 24px;
   z-index: 4;
 }
+
+
+
 .card-head .kicker { display: flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: 0.22em; color: var(--blue2); margin-bottom: 10px; }
 .card-head .kicker::before { content: ''; width: 16px; height: 1px; background: var(--blue2); }
 .card-head h2 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: 0.03em; color: var(--ink); line-height: 1.2; }
