@@ -65,7 +65,7 @@ fs.writeFileSync(
 
 const zip = path.join(root, 'release', `${folderName}-portable.zip`)
 fs.rmSync(zip, { force: true })
-const res = spawnSync('ditto', ['-c', '-k', '--keepParent', stage, zip], { stdio: 'inherit' })
+const res = spawnSync('ditto', ['-c', '-k', '--norsrc', '--noextattr', '--keepParent', stage, zip], { stdio: 'inherit' })
 if (res.status !== 0) {
   console.error('[portable] ditto 压缩失败')
   process.exit(res.status ?? 1)
