@@ -13,7 +13,9 @@
     "build:mac": "electron-vite build && electron-builder --mac --arm64",
     "build:win": "electron-vite build && electron-builder --win --x64",
     "rebuild": "electron-builder install-app-deps",
-    "typecheck": "vue-tsc --noEmit -p tsconfig.json"
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json",
+    "portable:mac": "node scripts/package-portable.mjs",
+    "dist:mac": "electron-vite build && electron-builder --mac --arm64 --config.electronDist=node_modules/electron/dist && node scripts/package-portable.mjs"
   },
   "dependencies": {
     "better-sqlite3": "^13.0.3",

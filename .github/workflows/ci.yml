@@ -113,6 +113,8 @@ jobs:
       - run: pnpm build
       - name: 打包 macOS（dmg arm64，未签名）
         run: pnpm exec electron-builder --mac --arm64 --publish never
+      - name: 生成 macOS 绿色版（app + data 压缩包）
+        run: node scripts/package-portable.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: Petition-macOS-${{ needs.verify.outputs.version }}
@@ -120,6 +122,7 @@ jobs:
             release/*.dmg
             release/*.blockmap
             release/*.yml
+            release/*-portable.zip
           if-no-files-found: error
 
   release:
@@ -142,9 +145,10 @@ jobs:
           body: |
             Petition ${{ needs.verify.outputs.version }}（信访管理系统桌面版 · 审查调查工作平台）
             - Windows：安装版 (Setup) + 免安装版 (portable)
-            - macOS：dmg（arm64，未签名，首次打开需右键→打开）
+            - macOS：dmg + 绿色版 zip（arm64，未签名；绿色版解压后连 data 一起用）
           files: |
             artifacts/*.exe
             artifacts/*.dmg
             artifacts/*.blockmap
+            artifacts/*-portable.zip
           fail_on_unmatched_files: false

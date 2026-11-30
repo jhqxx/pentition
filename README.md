@@ -135,9 +135,13 @@ pnpm start       # 预览构建产物（electron-vite preview）
 ## 五、打包与发布
 
 ```bash
-pnpm build:mac   # macOS 本机出 dmg（arm64，未签名）
-pnpm build:win   # 在 Windows 机器上出 nsis + portable（CI 里由 wine 交叉编译）
+pnpm build:mac      # macOS 本机出 dmg（arm64，未签名）
+pnpm portable:mac   # 在已打包的 .app 基础上，出「app + data」绿色版 zip
+pnpm dist:mac       # 构建 + 出 dmg + 绿色版 zip
+pnpm build:win      # 在 Windows 机器上出 nsis + portable（CI 里由 wine 交叉编译）
 ```
+
+macOS 绿色版 `release/Petition-<版本>-mac-arm64-portable.zip` 解压后是 `Petition.app` + `data/`（演示库、附件、settings），整个文件夹拷走即可换机器，不写 `~/Library`。CI 的 macOS 作业也会生成并随 Release 一起上传。
 
 Windows 安装包由内网 **GitLab Runner** 构建后自动发布到 [GitLab 包仓库](http://10.175.2.11:8082/lbxq/pentition/-/packages) 与 [Releases](http://10.175.2.11:8082/lbxq/pentition/-/releases)；macOS 的 dmg 在 mac 本机构建。
 
