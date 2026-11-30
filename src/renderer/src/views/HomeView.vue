@@ -316,7 +316,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .home {
   display: grid;
-  gap: 0.75rem;
+  gap: 1.25rem;
 }
 .home-toolbar {
   display: flex;
