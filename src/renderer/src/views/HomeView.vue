@@ -1,5 +1,5 @@
 <template>
-  <div class="home">
+  <div class="page home">
     <div class="home-toolbar">
       <div class="layer-tabs">
         <button :class="{ on: active === 'clue' }" @click="active = 'clue'">线索</button>

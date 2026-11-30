@@ -199,7 +199,7 @@ onMounted(async () => {
 }
 
 .block {
-  padding: 0.75rem;
+  padding: 0;
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
