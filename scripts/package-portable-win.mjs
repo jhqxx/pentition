@@ -59,7 +59,7 @@ fs.writeFileSync(
   ) + '\n',
 )
 fs.writeFileSync(
-  path.join(stage, '使用说明.txt'),
+  path.join(stage, 'README.txt'),
   [
     '审查调查工作平台 · Windows 绿色版',
     '',
