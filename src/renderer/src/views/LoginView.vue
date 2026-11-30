@@ -309,9 +309,9 @@ async function submit(): Promise<void> {
   place-items: center;
 }
 .hero h1 {
-  font-size: 50px;
+  font-size: 56px;
   font-weight: 600;
-  letter-spacing: 0.09em;
+  letter-spacing: 0.06em;
   line-height: 1.1;
   color: #fff;
   margin: 0;
