@@ -1,12 +1,14 @@
 <template>
   <div class="login">
-    <header class="tb">
-      <img class="tb-logo" :src="logoApp" alt="" />
-      <span class="tb-title">信访管理系统</span>
-      <WindowControls class="tb-right" />
-    </header>
+    <div class="shell">
+      <header class="topline">
+        <img class="logo" :src="logoApp" alt="" />
+        <span class="name">审查调查工作平台</span>
+        <span class="sep">·</span>
+        <span class="sub">信访管理系统</span>
+        <WindowControls class="win-ctl" />
+      </header>
 
-    <div class="canvas">
       <section class="card">
         <div class="lock" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none">
@@ -19,7 +21,7 @@
 
         <div class="card-head">
           <h2>欢迎登录</h2>
-          <p>信访管理系统 · 审查调查工作平台</p>
+          <p>请使用分配的账号登录</p>
         </div>
 
         <el-form
@@ -208,96 +210,54 @@ async function submit(): Promise<void> {
 
 <style scoped>
 .login {
-  --canvas: #eef4f9;
-  --card: #fff;
   --ink: #0f2029;
   --ink2: #33485a;
   --ink3: #4f6374;
   --rule: #d7e5f0;
   --rule2: #c3d8e7;
-  --blue: #17629e;
   --blue2: #1f6fb2;
-  --blue3: #10456f;
 
   height: 100%;
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
-  background: var(--canvas);
+  background: linear-gradient(180deg, #223f5c 0%, #1b4a73 58%, #175a93 100%);
   color: var(--ink);
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', 'Microsoft YaHei', sans-serif;
 }
 
-/* ---------- 深蓝标题栏 ---------- */
-.tb {
-  height: 46px;
-  flex: none;
+.shell {
+  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+}
+
+/* 卡片正上方：标题 + 窗口控制 */
+.topline {
+  height: 40px;
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 0 10px 0 18px;
-  background: linear-gradient(180deg, #223f5c 0%, #1b4a73 100%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0 4px;
   color: #fff;
-  position: relative;
-  z-index: 3;
   -webkit-app-region: drag;
   user-select: none;
-  --wc-hover: rgba(255, 255, 255, 0.14);
 }
-.tb-logo { width: 20px; height: 20px; border-radius: 5px; display: block; }
-.tb-name { font-size: 12px; font-weight: 500; letter-spacing: 0.04em; color: rgba(255, 255, 255, 0.72); }
-.tb-title {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.2em;
-  color: #fff;
-  white-space: nowrap;
-}
-.tb-right { margin-left: auto; }
+.logo { width: 22px; height: 22px; border-radius: 6px; display: block; }
+.name { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; white-space: nowrap; }
+.sep { color: rgba(255, 255, 255, 0.4); font-size: 12px; }
+.sub { font-size: 12px; color: rgba(255, 255, 255, 0.66); letter-spacing: 0.08em; white-space: nowrap; }
+.win-ctl { margin-left: auto; --wc-hover: rgba(255, 255, 255, 0.16); }
 
-/* ---------- 画布 ---------- */
-.canvas {
-  flex: 1;
-  min-height: 0;
-  position: relative;
-  display: grid;
-  place-items: start center;
-  padding: 64px 24px 24px;
-  background: linear-gradient(180deg, #f7fbfe 0%, #eaf2f9 100%);
-}
-.canvas::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(to right, rgba(23, 98, 158, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(23, 98, 158, 0.05) 1px, transparent 1px);
-  background-size: 32px 32px;
-}
-.canvas::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(ellipse at 50% 30%, rgba(31, 111, 178, 0.06), transparent 62%);
-}
-
+/* 悬浮白卡 */
 .card {
-  position: relative;
-  z-index: 2;
-  width: min(600px, 100%);
-  max-height: calc(100% - 8px);
-  overflow: auto;
-  background: var(--card);
-  border: 1px solid var(--rule);
+  background: #fff;
   border-radius: 14px;
-  box-shadow: 0 30px 64px -26px rgba(16, 69, 111, 0.4), 0 2px 8px rgba(16, 69, 111, 0.05);
-  padding: 34px 40px 24px;
+  box-shadow: 0 34px 70px -26px rgba(3, 18, 34, 0.6), 0 2px 10px rgba(3, 18, 34, 0.16);
+  padding: 30px 34px 22px;
 }
 
 .lock {
@@ -317,7 +277,7 @@ async function submit(): Promise<void> {
 .card-head h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: 0.12em; color: var(--ink); line-height: 1.2; }
 .card-head p { margin: 8px 0 0; font-size: 12px; color: var(--ink3); letter-spacing: 0.02em; }
 
-.form { margin-top: 24px; }
+.form { margin-top: 22px; }
 .flabel { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; color: var(--ink2); letter-spacing: 0.04em; margin: 15px 0 7px; }
 .flabel:first-child { margin-top: 0; }
 .flabel .hint { font-size: 11px; color: #64798a; }
@@ -336,8 +296,8 @@ async function submit(): Promise<void> {
 .form :deep(.el-form-item) { margin-bottom: 0; }
 .form :deep(.el-form-item__content) { display: block; line-height: normal; }
 .form :deep(.el-input__wrapper) {
-  height: 46px;
-  padding: 0 14px;
+  height: 44px;
+  padding: 0 13px;
   border-radius: 8px;
   background: #fbfdff;
   box-shadow: 0 0 0 1px var(--rule2) inset;
@@ -347,15 +307,15 @@ async function submit(): Promise<void> {
   background: #fff;
   box-shadow: 0 0 0 1px var(--blue2) inset, 0 0 0 3px rgba(31, 111, 178, 0.14);
 }
-.form :deep(.el-input__inner) { height: 46px; font-size: 14.5px; color: var(--ink); }
+.form :deep(.el-input__inner) { height: 44px; font-size: 14.5px; color: var(--ink); }
 .form :deep(.el-input__prefix) { color: #8aa0b0; }
 .form :deep(.el-autocomplete) { width: 100%; }
 .fico { width: 16px; height: 16px; }
 
 .submit {
   width: 100%;
-  height: 48px;
-  margin-top: 22px;
+  height: 46px;
+  margin-top: 20px;
   border: 0;
   border-radius: 8px;
   font-size: 15px;
@@ -376,7 +336,7 @@ async function submit(): Promise<void> {
 }
 
 .demo {
-  margin-top: 16px;
+  margin-top: 15px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -385,14 +345,14 @@ async function submit(): Promise<void> {
   color: var(--ink3);
   border: 1px solid var(--rule);
   border-radius: 8px;
-  padding: 10px 13px;
+  padding: 9px 12px;
   background: #f4f8fc;
 }
 .demo .tagx { font-size: 10px; letter-spacing: 0.1em; color: #64798a; }
 .demo code { font-family: 'SF Mono', Menlo, monospace; font-size: 11.5px; color: var(--ink2); background: #e8f1f9; border-radius: 4px; padding: 2px 7px; }
 .demo i { color: #b3c4d1; font-style: normal; }
 
-.trust { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--rule); display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 10.5px; color: #64798a; letter-spacing: 0.03em; }
+.trust { margin-top: 13px; padding-top: 13px; border-top: 1px solid var(--rule); display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 10.5px; color: #64798a; letter-spacing: 0.03em; }
 .trust svg { width: 12px; height: 12px; color: #9fb2c0; }
 .trust .ver { margin-left: auto; font-family: 'SF Mono', Menlo, monospace; font-size: 9.5px; letter-spacing: 0.08em; color: #7d92a1; }
 </style>
