@@ -1,8 +1,8 @@
 import { screen, type BrowserWindow } from 'electron'
 
 /** 登录态窗口：竖版（对齐旧版登录页 500x650 比例） */
-export const LOGIN_SIZE = { width: 520, height: 720 }
-export const LOGIN_MIN = { width: 480, height: 660 }
+export const LOGIN_SIZE = { width: 520, height: 680 }
+export const LOGIN_MIN = { width: 480, height: 620 }
 /** 登录后的工作尺寸 */
 export const WORK_SIZE = { width: 1320, height: 860 }
 export const WORK_MIN = { width: 900, height: 600 }
