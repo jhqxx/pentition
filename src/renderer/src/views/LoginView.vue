@@ -2,7 +2,7 @@
   <div class="login">
     <header class="tb">
       <img class="tb-logo" :src="logoApp" alt="" />
-      <span class="tb-title">审查调查工作平台</span>
+      <span class="tb-title">信访管理系统</span>
       <WindowControls class="tb-right" />
     </header>
 
@@ -265,9 +265,9 @@ async function submit(): Promise<void> {
   min-height: 0;
   position: relative;
   display: grid;
-  place-items: center;
-  padding: 24px;
-  background: linear-gradient(155deg, #1a3450 0%, #1b4a73 46%, #1f6fb2 100%);
+  place-items: start center;
+  padding: 64px 24px 24px;
+  background: linear-gradient(180deg, #f7fbfe 0%, #eaf2f9 100%);
 }
 .canvas::before {
   content: '';
@@ -275,8 +275,8 @@ async function submit(): Promise<void> {
   inset: 0;
   pointer-events: none;
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+    linear-gradient(to right, rgba(23, 98, 158, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(23, 98, 158, 0.05) 1px, transparent 1px);
   background-size: 32px 32px;
 }
 .canvas::after {
@@ -284,20 +284,20 @@ async function submit(): Promise<void> {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(ellipse at 50% 42%, rgba(255, 255, 255, 0.1), transparent 60%);
+  background: radial-gradient(ellipse at 50% 30%, rgba(31, 111, 178, 0.06), transparent 62%);
 }
 
 .card {
   position: relative;
   z-index: 2;
-  width: min(432px, 100%);
+  width: min(600px, 100%);
   max-height: calc(100% - 8px);
   overflow: auto;
   background: var(--card);
   border: 1px solid var(--rule);
   border-radius: 14px;
   box-shadow: 0 30px 64px -26px rgba(16, 69, 111, 0.4), 0 2px 8px rgba(16, 69, 111, 0.05);
-  padding: 30px 36px 22px;
+  padding: 34px 40px 24px;
 }
 
 .lock {
