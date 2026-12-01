@@ -205,7 +205,7 @@ async function submit(): Promise<void> {
   flex: 0 0 100px;
   display: grid;
   place-items: center;
-  background: #2b3d54;
+  background: #1f6fb2;
   -webkit-app-region: drag;
   user-select: none;
 }
@@ -273,7 +273,7 @@ h2 {
   padding: 0 10px;
 }
 .form :deep(.el-input__wrapper.is-focus) {
-  box-shadow: 0 0 0 1px #2b3d54 inset;
+  box-shadow: 0 0 0 1px #1f6fb2 inset;
 }
 .form :deep(.el-input__inner) {
   font-size: 13.5px;
@@ -297,24 +297,24 @@ h2 {
   border-radius: 2px;
 }
 .form :deep(.el-checkbox__input.is-checked .el-checkbox__inner) {
-  background: #3b82f6;
-  border-color: #3b82f6;
+  background: #1f6fb2;
+  border-color: #1f6fb2;
 }
 .submit {
-  --el-button-bg-color: #2b3d54;
+  --el-button-bg-color: #1f6fb2;
   --el-button-text-color: #fff;
-  --el-button-border-color: #2b3d54;
-  --el-button-hover-bg-color: #24354a;
+  --el-button-border-color: #1f6fb2;
+  --el-button-hover-bg-color: #175a93;
   --el-button-hover-text-color: #fff;
-  --el-button-hover-border-color: #24354a;
-  --el-button-active-bg-color: #1e2f42;
-  --el-button-active-border-color: #1e2f42;
+  --el-button-hover-border-color: #175a93;
+  --el-button-active-bg-color: #10456f;
+  --el-button-active-border-color: #10456f;
   width: 100%;
   height: 40px;
   margin-top: 18px;
   border-radius: 2px;
-  background-color: #2b3d54 !important;
-  border-color: #2b3d54 !important;
+  background-color: #1f6fb2 !important;
+  border-color: #1f6fb2 !important;
   color: #fff !important;
   font-size: 14px;
   letter-spacing: 0.35em;
@@ -322,8 +322,8 @@ h2 {
 }
 .submit:hover,
 .submit:focus {
-  background-color: #24354a !important;
-  border-color: #24354a !important;
+  background-color: #175a93 !important;
+  border-color: #175a93 !important;
   color: #fff !important;
 }
 .acct {
