@@ -33,36 +33,56 @@
           hide-required-asterisk
           @submit.prevent="submit"
         >
-          <div class="flabel">用户名</div>
-          <el-form-item prop="username">
-            <el-autocomplete
-              v-model="form.username"
-              :fetch-suggestions="suggestAccounts"
-              :trigger-on-focus="true"
-              value-key="username"
-              placeholder=""
-              aria-label="用户名"
-              autocomplete="username"
-              @focus="onFocus"
-              @blur="onBlur"
-              @input="onInput"
-              @select="pickAccount"
-            />
-          </el-form-item>
+          <div class="field">
+            <div class="field-top">
+              <span class="flabel">用户名</span>
+            </div>
+            <el-form-item prop="username">
+              <el-autocomplete
+                v-model="form.username"
+                :fetch-suggestions="suggestAccounts"
+                :trigger-on-focus="true"
+                value-key="username"
+                placeholder="请输入用户名"
+                aria-label="用户名"
+                autocomplete="username"
+                @focus="onFocus"
+                @blur="onBlur"
+                @input="onInput"
+                @select="pickAccount"
+              >
+                <template #prefix>
+                  <svg class="fico" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.6" stroke="currentColor" stroke-width="1.6"/><path d="M5 20c0-3.5 3.1-5.6 7-5.6s7 2.1 7 5.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                </template>
+              </el-autocomplete>
+            </el-form-item>
+          </div>
 
-          <div class="flabel">密码</div>
-          <el-form-item prop="password">
-            <el-input
-              v-model="form.password"
-              type="password"
-              placeholder=""
-              aria-label="密码"
-              autocomplete="current-password"
-              show-password
-            />
-          </el-form-item>
+          <div class="field">
+            <div class="field-top">
+              <span class="flabel">密码</span>
+              <span class="fhint">区分大小写</span>
+            </div>
+            <el-form-item prop="password">
+              <el-input
+                v-model="form.password"
+                type="password"
+                placeholder="请输入密码"
+                aria-label="密码"
+                autocomplete="current-password"
+                show-password
+              >
+                <template #prefix>
+                  <svg class="fico" viewBox="0 0 24 24" fill="none"><rect x="5" y="10.5" width="14" height="9" rx="2.2" stroke="currentColor" stroke-width="1.6"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5" stroke="currentColor" stroke-width="1.6"/></svg>
+                </template>
+              </el-input>
+            </el-form-item>
+          </div>
 
-          <el-checkbox v-model="remember" class="remember">记住密码</el-checkbox>
+          <div class="row">
+            <el-checkbox v-model="remember" class="remember">记住密码</el-checkbox>
+            <span class="fhint">仅保存于本机</span>
+          </div>
 
           <el-button class="submit" :loading="loading" native-type="submit">登 录</el-button>
         </el-form>
@@ -271,24 +291,54 @@ h2 {
   letter-spacing: 0.12em;
   color: #1f2329;
 }
+.field {
+  margin-bottom: 16px;
+}
+.field-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 7px;
+}
 .form :deep(.el-form-item) {
   margin-bottom: 0;
 }
 .flabel {
   font-size: 13px;
-  color: #303740;
-  margin: 0 0 7px;
+  color: #5a6b7c;
+  line-height: 1.4;
+}
+.fhint {
+  font-size: 12px;
+  color: #93a1b0;
   line-height: 1.4;
 }
 .form :deep(.el-input__wrapper) {
-  height: 36px;
-  border-radius: 2px;
-  box-shadow: 0 0 0 1px #d8dde3 inset;
+  height: 44px;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px #dbe4ee inset;
+  background: #f7fafd;
+  padding: 0 12px;
+  transition: box-shadow 0.15s ease, background 0.15s ease;
+}
+.form :deep(.el-input__wrapper:hover) {
+  box-shadow: 0 0 0 1px #c2d4e4 inset;
   background: #fff;
-  padding: 0 10px;
 }
 .form :deep(.el-input__wrapper.is-focus) {
-  box-shadow: 0 0 0 1px #1f6fb2 inset;
+  background: #fff;
+  box-shadow: 0 0 0 1px #1f6fb2 inset, 0 0 0 3px rgba(31, 111, 178, 0.12);
+}
+.fico {
+  width: 16px;
+  height: 16px;
+  color: #93a1b0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
 }
 .form :deep(.el-input__inner) {
   font-size: 13.5px;
@@ -298,7 +348,6 @@ h2 {
   width: 100%;
 }
 .remember {
-  margin-top: 4px;
   height: auto;
   --el-checkbox-text-color: #303740;
   --el-checkbox-checked-text-color: #303740;
@@ -326,8 +375,8 @@ h2 {
   --el-button-active-border-color: #10456f;
   width: 100%;
   height: 40px;
-  margin-top: 18px;
-  border-radius: 2px;
+  margin-top: 20px;
+  border-radius: 6px;
   background-color: #1f6fb2 !important;
   border-color: #1f6fb2 !important;
   color: #fff !important;
