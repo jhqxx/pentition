@@ -103,7 +103,7 @@ function createWindow(): void {
     autoHideMenuBar: true,
     // 自绘标题栏：窗口按钮收进应用内部（L8 设计）
     frame: false,
-    backgroundColor: '#eef5fa',
+    backgroundColor: '#ffffff',
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,

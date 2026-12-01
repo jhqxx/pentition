@@ -1,26 +1,25 @@
 <template>
   <div class="login">
-    <div class="shell">
-      <header class="topline">
-        <img class="logo" :src="logoApp" alt="" />
-        <span class="title">信访管理系统</span>
-        <WindowControls class="win-ctl" />
-      </header>
+    <header class="hd">
+      <span class="hd-title">信访管理系统</span>
+      <WindowControls class="win-ctl" />
+    </header>
 
-      <section class="card">
+    <main class="body">
+      <div class="inner">
         <div class="lock" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none">
-            <rect x="4.4" y="10" width="15.2" height="10.6" rx="2.6" stroke="currentColor" stroke-width="1.5" />
-            <path d="M8 10V7.9a4 4 0 0 1 8 0V10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-            <circle cx="12" cy="15.1" r="1.25" fill="currentColor" />
-            <path d="M12 16.4v1.7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+          <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="45" cy="19" r="7.5" />
+            <path d="M45 26.5v19" />
+            <path d="M45 36.5h6M45 42h5" />
+            <rect x="12" y="25" width="29" height="25" rx="4.5" fill="#fff" />
+            <path d="M19.5 25v-6.2a7 7 0 0 1 14 0V25" />
+            <circle cx="26.5" cy="36" r="2.8" />
+            <path d="M26.5 38.8v4.6" />
           </svg>
         </div>
 
-        <div class="card-head">
-          <h2>欢迎登录</h2>
-          <p>审查调查工作平台</p>
-        </div>
+        <h2>欢迎登录</h2>
 
         <el-form
           ref="formRef"
@@ -31,59 +30,46 @@
           hide-required-asterisk
           @submit.prevent="submit"
         >
-          <div class="flabel"><span>用户名</span></div>
+          <div class="flabel">用户名</div>
           <el-form-item prop="username">
             <el-autocomplete
               v-model="form.username"
               :fetch-suggestions="suggestAccounts"
               :trigger-on-focus="true"
               value-key="username"
-              placeholder="请输入用户名"
+              placeholder=""
               aria-label="用户名"
               autocomplete="username"
-              clearable
               @focus="onFocus"
               @blur="onBlur"
               @input="onInput"
               @select="pickAccount"
-            >
-              <template #prefix>
-                <svg class="fico" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.6" stroke="currentColor" stroke-width="1.6"/><path d="M5 20c0-3.5 3.1-5.6 7-5.6s7 2.1 7 5.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-              </template>
-            </el-autocomplete>
+            />
           </el-form-item>
 
-          <div class="flabel"><span>密码</span><span class="hint">区分大小写</span></div>
+          <div class="flabel">密码</div>
           <el-form-item prop="password">
             <el-input
               v-model="form.password"
               type="password"
-              placeholder="请输入密码"
+              placeholder=""
               aria-label="密码"
               autocomplete="current-password"
               show-password
-            >
-              <template #prefix>
-                <svg class="fico" viewBox="0 0 24 24" fill="none"><rect x="5" y="10.5" width="14" height="9" rx="2.2" stroke="currentColor" stroke-width="1.6"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5" stroke="currentColor" stroke-width="1.6"/></svg>
-              </template>
-            </el-input>
+            />
           </el-form-item>
 
-          <div class="row">
-            <el-checkbox v-model="remember" class="remember">记住密码</el-checkbox>
-            <span class="hint">仅保存于本机</span>
-          </div>
+          <el-checkbox v-model="remember" class="remember">记住密码</el-checkbox>
 
           <el-button class="submit" :loading="loading" native-type="submit">登 录</el-button>
         </el-form>
 
-        <div class="demo"><span class="tagx">初始默认账户</span><code>admin</code><i>/</i><code>admin123</code></div>
-        <div class="trust">
-          <svg viewBox="0 0 24 24" fill="none"><path d="M12 3l7 3v5c0 4.4-3 8-7 10-4-2-7-5.6-7-10V6l7-3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.2 12l2 2 3.6-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          数据加密保存在本机 · 断网可用<span class="ver">v{{ version }}</span>
+        <div class="acct">
+          <div class="acct-title">默认账号：</div>
+          <div class="acct-line">用户名: admin&nbsp;&nbsp;&nbsp;&nbsp;密码: admin123</div>
         </div>
-      </section>
-    </div>
+      </div>
+    </main>
   </div>
 </template>
 
@@ -92,7 +78,6 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { setUser } from '@/stores/session'
-import logoApp from '@/assets/logo-app.png'
 import WindowControls from '@/components/WindowControls.vue'
 
 interface RememberedAccount {
@@ -208,149 +193,157 @@ async function submit(): Promise<void> {
 
 <style scoped>
 .login {
-  --ink: #0f2029;
-  --ink2: #33485a;
-  --ink3: #4f6374;
-  --rule: #d7e5f0;
-  --rule2: #c3d8e7;
-  --blue2: #1f6fb2;
-
   height: 100%;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  /* 整页可拖动窗口（无边框窗口），卡片内部恢复为可交互 */
-  -webkit-app-region: drag;
-  background: linear-gradient(180deg, #223f5c 0%, #1b4a73 58%, #175a93 100%);
-  color: var(--ink);
-  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', 'Microsoft YaHei', sans-serif;
-}
-
-.shell {
-  width: min(440px, 100%);
-  display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 24px;
-}
-
-/* 卡片正上方：标题 + 窗口控制，与卡片同宽 */
-.topline {
-  height: 40px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 6px;
-  color: #fff;
-  user-select: none;
-}
-.logo { width: 22px; height: 22px; border-radius: 6px; display: block; }
-.title { font-size: 13.5px; font-weight: 600; letter-spacing: 0.1em; white-space: nowrap; }
-.win-ctl { margin-left: auto; --wc-hover: rgba(255, 255, 255, 0.16); }
-
-/* 悬浮白卡 */
-.card {
-  -webkit-app-region: no-drag;
   background: #fff;
-  border-radius: 14px;
-  box-shadow: 0 34px 70px -26px rgba(3, 18, 34, 0.6), 0 2px 10px rgba(3, 18, 34, 0.16);
-  padding: 30px 34px 22px;
+  color: #1f2329;
+  overflow: hidden;
 }
-
-.lock {
-  width: 54px;
-  height: 54px;
-  margin: 0 auto 16px;
+.hd {
+  position: relative;
+  flex: 0 0 100px;
   display: grid;
   place-items: center;
-  border-radius: 14px;
-  background: linear-gradient(160deg, #eaf3fb, #dfeef9);
-  color: var(--blue2);
-  box-shadow: inset 0 0 0 1px rgba(31, 111, 178, 0.1);
+  background: #2b3d54;
+  -webkit-app-region: drag;
+  user-select: none;
 }
-.lock svg { width: 27px; height: 27px; }
-
-.card-head { text-align: center; }
-.card-head h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: 0.12em; color: var(--ink); line-height: 1.2; }
-.card-head p { margin: 8px 0 0; font-size: 12px; color: var(--ink3); letter-spacing: 0.02em; }
-
-.form { margin-top: 22px; }
-.flabel { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; color: var(--ink2); letter-spacing: 0.04em; margin: 15px 0 7px; }
-.flabel:first-child { margin-top: 0; }
-.flabel .hint { font-size: 11px; color: #64798a; }
-.row { display: flex; align-items: center; justify-content: space-between; margin-top: 15px; }
-.row .hint { font-size: 11px; color: #64798a; letter-spacing: 0.02em; }
-.remember {
-  font-size: 12px;
-  --el-checkbox-checked-bg-color: #1f6fb2;
-  --el-checkbox-checked-input-border-color: #1f6fb2;
-  --el-checkbox-input-border-color-hover: #1f6fb2;
-  --el-checkbox-checked-text-color: #33485a;
-  --el-checkbox-text-color: #33485a;
-  height: 18px;
+.hd-title {
+  color: #fff;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.42em;
+  text-indent: 0.42em;
 }
-
-.form :deep(.el-form-item) { margin-bottom: 0; }
-.form :deep(.el-form-item__content) { display: block; line-height: normal; }
-.form :deep(.el-input__wrapper) {
-  height: 44px;
-  padding: 0 13px;
-  border-radius: 8px;
-  background: #fbfdff;
-  box-shadow: 0 0 0 1px var(--rule2) inset;
+.win-ctl {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  -webkit-app-region: no-drag;
+  color: #fff;
+  --wc-hover: rgba(255, 255, 255, 0.16);
 }
-.form :deep(.el-input__wrapper:hover) { box-shadow: 0 0 0 1px #a9c4d8 inset; }
-.form :deep(.el-input__wrapper.is-focus) {
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
   background: #fff;
-  box-shadow: 0 0 0 1px var(--blue2) inset, 0 0 0 3px rgba(31, 111, 178, 0.14);
+  display: flex;
+  justify-content: center;
 }
-.form :deep(.el-input__inner) { height: 44px; font-size: 14.5px; color: var(--ink); }
-.form :deep(.el-input__prefix) { color: #8aa0b0; }
-.form :deep(.el-autocomplete) { width: 100%; }
-.fico { width: 16px; height: 16px; }
-
-.submit {
+.inner {
+  width: 344px;
+  max-width: calc(100% - 64px);
+  padding: 34px 0 26px;
+}
+.lock {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 20px;
+  color: #141414;
+}
+.lock svg {
   width: 100%;
-  height: 46px;
-  margin-top: 20px;
-  border: 0;
-  border-radius: 8px;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.32em;
-  box-shadow: 0 12px 24px -10px rgba(31, 111, 178, 0.55);
-  --el-button-bg-color: #1f6fb2;
-  --el-button-border-color: #1f6fb2;
+  height: 100%;
+  display: block;
+}
+h2 {
+  margin: 0 0 26px;
+  text-align: center;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #1f2329;
+}
+.form :deep(.el-form-item) {
+  margin-bottom: 0;
+}
+.flabel {
+  font-size: 13px;
+  color: #303740;
+  margin: 0 0 7px;
+  line-height: 1.4;
+}
+.form :deep(.el-input__wrapper) {
+  height: 36px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #d8dde3 inset;
+  background: #fff;
+  padding: 0 10px;
+}
+.form :deep(.el-input__wrapper.is-focus) {
+  box-shadow: 0 0 0 1px #2b3d54 inset;
+}
+.form :deep(.el-input__inner) {
+  font-size: 13.5px;
+  color: #1f2329;
+}
+.form :deep(.el-autocomplete) {
+  width: 100%;
+}
+.remember {
+  margin-top: 4px;
+  height: auto;
+  --el-checkbox-text-color: #303740;
+  --el-checkbox-checked-text-color: #303740;
+}
+.form :deep(.el-checkbox__label) {
+  font-size: 13px;
+}
+.form :deep(.el-checkbox__inner) {
+  width: 15px;
+  height: 15px;
+  border-radius: 2px;
+}
+.form :deep(.el-checkbox__input.is-checked .el-checkbox__inner) {
+  background: #3b82f6;
+  border-color: #3b82f6;
+}
+.submit {
+  --el-button-bg-color: #2b3d54;
   --el-button-text-color: #fff;
-  --el-button-hover-bg-color: #175a93;
-  --el-button-hover-border-color: #175a93;
+  --el-button-border-color: #2b3d54;
+  --el-button-hover-bg-color: #24354a;
   --el-button-hover-text-color: #fff;
-  --el-button-active-bg-color: #10456f;
-  --el-button-active-border-color: #10456f;
-  background: #1f6fb2 !important;
-  border-color: #1f6fb2 !important;
+  --el-button-hover-border-color: #24354a;
+  --el-button-active-bg-color: #1e2f42;
+  --el-button-active-border-color: #1e2f42;
+  width: 100%;
+  height: 40px;
+  margin-top: 18px;
+  border-radius: 2px;
+  background-color: #2b3d54 !important;
+  border-color: #2b3d54 !important;
+  color: #fff !important;
+  font-size: 14px;
+  letter-spacing: 0.35em;
+  text-indent: 0.35em;
+}
+.submit:hover,
+.submit:focus {
+  background-color: #24354a !important;
+  border-color: #24354a !important;
   color: #fff !important;
 }
-
-.demo {
-  margin-top: 15px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-size: 11.5px;
-  color: var(--ink3);
-  border: 1px solid var(--rule);
-  border-radius: 8px;
-  padding: 9px 12px;
-  background: #f4f8fc;
+.acct {
+  margin-top: 24px;
+  padding: 10px 12px;
+  background: #f4f5f6;
+  line-height: 1.85;
 }
-.demo .tagx { font-size: 10px; letter-spacing: 0.1em; color: #64798a; }
-.demo code { font-family: 'SF Mono', Menlo, monospace; font-size: 11.5px; color: var(--ink2); background: #e8f1f9; border-radius: 4px; padding: 2px 7px; }
-.demo i { color: #b3c4d1; font-style: normal; }
-
-.trust { margin-top: 13px; padding-top: 13px; border-top: 1px solid var(--rule); display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 10.5px; color: #64798a; letter-spacing: 0.03em; }
-.trust svg { width: 12px; height: 12px; color: #9fb2c0; }
-.trust .ver { margin-left: auto; font-family: 'SF Mono', Menlo, monospace; font-size: 9.5px; letter-spacing: 0.08em; color: #7d92a1; }
+.acct-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #3a414a;
+}
+.acct-line {
+  font-size: 12.5px;
+  color: #6a737d;
+}
+@media (max-width: 560px) {
+  .hd { flex-basis: 88px; }
+  .hd-title { font-size: 19px; }
+  .inner { padding-top: 26px; }
+}
 </style>
