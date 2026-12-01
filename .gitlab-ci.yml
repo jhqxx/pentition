@@ -77,11 +77,13 @@ build-windows:
     - pnpm install --frozen-lockfile --reporter=append-only
     - pnpm build
     - pnpm exec electron-builder --win nsis portable --x64 --publish never
-    - ls -lh release/*.exe
+    - node scripts/package-portable-win.mjs
+    - ls -lh release/*.exe release/*-win-x64-portable.zip
   artifacts:
     name: "Petition-$APP_VERSION"
     paths:
       - release/*.exe
+      - release/*-win-x64-portable.zip
       - release/*.yml
       - release/*.blockmap
     expire_in: 1 week
@@ -98,7 +100,7 @@ upload-package:
   script:
     - |
       set -eu
-      for f in release/*.exe; do
+      for f in release/*.exe release/*-win-x64-portable.zip; do
         name=$(basename "$f")
         encoded=$(printf '%s' "$name" | sed 's/ /%20/g')
         url="$GITLAB_API/projects/$GITLAB_PROJECT_ID/packages/generic/$GITLAB_PKG_NAME/$APP_VERSION/$encoded"
@@ -123,7 +125,7 @@ release:
       VER="${TAG#v}"
       PKG="http://10.175.2.11:8082/lbxq/pentition/-/packages"
       DL="http://10.175.2.11:8082/api/v4/projects/$GITLAB_PROJECT_ID/packages/generic/$GITLAB_PKG_NAME"
-      DESC="Petition ${VER}：Windows 安装包与免安装版由 GitLab Runner 构建（wine 交叉编译），产物见包仓库 ${PKG}。"
+      DESC="Petition ${VER}：Windows 安装包、单文件免安装版与绿色版压缩包由 GitLab Runner 构建（wine 交叉编译），产物见包仓库 ${PKG}。"
       BODY=$(printf '{"name":"%s","tag_name":"%s","description":"%s"}' "$TAG" "$TAG" "$DESC")
 
       code=$(curl -s -o /tmp/rel.json -w '%{http_code}' -X POST "$GITLAB_API/projects/$GITLAB_PROJECT_ID/releases" \
@@ -138,9 +140,11 @@ release:
         echo "创建 Release 失败 HTTP $code"; cat /tmp/rel.json; exit 1
       fi
 
-      for kind in Setup portable; do
+      for kind in Setup portable zip; do
         if [ "$kind" = "Setup" ]; then
           fname="Petition-Setup-$VER.exe"
+        elif [ "$kind" = "zip" ]; then
+          fname="Petition-$VER-win-x64-portable.zip"
         else
           fname="Petition-$VER-portable.exe"
         fi
