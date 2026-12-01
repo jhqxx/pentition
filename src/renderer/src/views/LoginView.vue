@@ -1,7 +1,10 @@
 <template>
   <div class="login">
     <header class="hd">
-      <span class="hd-title">信访管理系统</span>
+      <div class="brand">
+        <img class="brand-logo" :src="logoUrl" alt="" />
+        <span class="brand-name">审查调查工作平台</span>
+      </div>
       <WindowControls class="win-ctl" />
     </header>
 
@@ -79,6 +82,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { setUser } from '@/stores/session'
 import WindowControls from '@/components/WindowControls.vue'
+import logoUrl from '@/assets/logo-app.png'
 
 interface RememberedAccount {
   username: string
@@ -209,12 +213,23 @@ async function submit(): Promise<void> {
   -webkit-app-region: drag;
   user-select: none;
 }
-.hd-title {
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.brand-logo {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28);
+}
+.brand-name {
   color: #fff;
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: 0.42em;
-  text-indent: 0.42em;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-indent: 0.1em;
 }
 .win-ctl {
   position: absolute;
