@@ -11,11 +11,14 @@
     <main class="body">
       <div class="inner">
         <div class="lock" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none">
-            <rect x="5" y="10.5" width="14" height="9" rx="2.2" stroke="currentColor" stroke-width="1.8"/>
-            <path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-            <circle cx="12" cy="14" r="1.5" stroke="currentColor" stroke-width="1.6"/>
-            <path d="M12 15.4v1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="35" cy="17" r="5.5" />
+            <path d="M35 22.5V34" />
+            <path d="M35 28h4.6M35 32h3.6" />
+            <rect x="10" y="19" width="22" height="19" rx="3.8" fill="#e8f1fb" />
+            <path d="M15.6 19v-4.6a6.4 6.4 0 0 1 12.8 0V19" />
+            <circle cx="21" cy="27" r="2.2" />
+            <path d="M21 29.2v3.6" />
           </svg>
         </div>
 
@@ -293,8 +296,8 @@ async function submit(): Promise<void> {
   color: #1f6fb2;
 }
 .lock svg {
-  width: 30px;
-  height: 30px;
+  width: 40px;
+  height: 40px;
   display: block;
 }
 h2 {
