@@ -11,18 +11,16 @@
     <main class="body">
       <div class="inner">
         <div class="lock" aria-hidden="true">
-          <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="45" cy="19" r="7.5" />
-            <path d="M45 26.5v19" />
-            <path d="M45 36.5h6M45 42h5" />
-            <rect x="12" y="25" width="29" height="25" rx="4.5" fill="#fff" />
-            <path d="M19.5 25v-6.2a7 7 0 0 1 14 0V25" />
-            <circle cx="26.5" cy="36" r="2.8" />
-            <path d="M26.5 38.8v4.6" />
+          <svg viewBox="0 0 24 24" fill="none">
+            <rect x="5" y="10.5" width="14" height="9" rx="2.2" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <circle cx="12" cy="14" r="1.5" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M12 15.4v1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
           </svg>
         </div>
 
         <h2>欢迎登录</h2>
+        <p class="sub">请使用分配的账号登录</p>
 
         <el-form
           ref="formRef"
@@ -275,21 +273,32 @@ async function submit(): Promise<void> {
 .lock {
   width: 64px;
   height: 64px;
-  margin: 0 auto 20px;
-  color: #141414;
+  margin: 0 auto 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: #e8f1fb;
+  color: #1f6fb2;
 }
 .lock svg {
-  width: 100%;
-  height: 100%;
+  width: 30px;
+  height: 30px;
   display: block;
 }
 h2 {
-  margin: 0 0 26px;
+  margin: 0 0 8px;
   text-align: center;
   font-size: 20px;
   font-weight: 700;
   letter-spacing: 0.12em;
   color: #1f2329;
+}
+.sub {
+  margin: 0 0 26px;
+  text-align: center;
+  font-size: 13px;
+  color: #7b8794;
+  letter-spacing: 0.02em;
 }
 .field {
   margin-bottom: 16px;
