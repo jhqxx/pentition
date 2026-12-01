@@ -2,8 +2,7 @@
   <div class="login">
     <header class="tb">
       <img class="tb-logo" :src="logoApp" alt="" />
-      <span class="tb-name">审查调查工作平台</span>
-      <span class="tb-title">信访管理系统</span>
+      <span class="tb-title">审查调查工作平台</span>
       <WindowControls class="tb-right" />
     </header>
 
@@ -268,6 +267,7 @@ async function submit(): Promise<void> {
   display: grid;
   place-items: center;
   padding: 24px;
+  background: linear-gradient(155deg, #1a3450 0%, #1b4a73 46%, #1f6fb2 100%);
 }
 .canvas::before {
   content: '';
@@ -275,8 +275,8 @@ async function submit(): Promise<void> {
   inset: 0;
   pointer-events: none;
   background-image:
-    linear-gradient(to right, rgba(23, 98, 158, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(23, 98, 158, 0.045) 1px, transparent 1px);
+    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
   background-size: 32px 32px;
 }
 .canvas::after {
@@ -284,7 +284,7 @@ async function submit(): Promise<void> {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(ellipse at 50% 42%, rgba(31, 111, 178, 0.07), transparent 62%);
+  background: radial-gradient(ellipse at 50% 42%, rgba(255, 255, 255, 0.1), transparent 60%);
 }
 
 .card {
