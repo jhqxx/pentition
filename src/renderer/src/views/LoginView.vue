@@ -3,9 +3,7 @@
     <div class="shell">
       <header class="topline">
         <img class="logo" :src="logoApp" alt="" />
-        <span class="name">审查调查工作平台</span>
-        <span class="sep">·</span>
-        <span class="sub">信访管理系统</span>
+        <span class="title">信访管理系统</span>
         <WindowControls class="win-ctl" />
       </header>
 
@@ -21,7 +19,7 @@
 
         <div class="card-head">
           <h2>欢迎登录</h2>
-          <p>请使用分配的账号登录</p>
+          <p>审查调查工作平台</p>
         </div>
 
         <el-form
@@ -222,6 +220,8 @@ async function submit(): Promise<void> {
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  /* 整页可拖动窗口（无边框窗口），卡片内部恢复为可交互 */
+  -webkit-app-region: drag;
   background: linear-gradient(180deg, #223f5c 0%, #1b4a73 58%, #175a93 100%);
   color: var(--ink);
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', 'Microsoft YaHei', sans-serif;
@@ -235,25 +235,23 @@ async function submit(): Promise<void> {
   padding: 24px;
 }
 
-/* 卡片正上方：标题 + 窗口控制 */
+/* 卡片正上方：标题 + 窗口控制，与卡片同宽 */
 .topline {
   height: 40px;
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 0 4px;
+  gap: 10px;
+  padding: 0 6px;
   color: #fff;
-  -webkit-app-region: drag;
   user-select: none;
 }
 .logo { width: 22px; height: 22px; border-radius: 6px; display: block; }
-.name { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; white-space: nowrap; }
-.sep { color: rgba(255, 255, 255, 0.4); font-size: 12px; }
-.sub { font-size: 12px; color: rgba(255, 255, 255, 0.66); letter-spacing: 0.08em; white-space: nowrap; }
+.title { font-size: 13.5px; font-weight: 600; letter-spacing: 0.1em; white-space: nowrap; }
 .win-ctl { margin-left: auto; --wc-hover: rgba(255, 255, 255, 0.16); }
 
 /* 悬浮白卡 */
 .card {
+  -webkit-app-region: no-drag;
   background: #fff;
   border-radius: 14px;
   box-shadow: 0 34px 70px -26px rgba(3, 18, 34, 0.6), 0 2px 10px rgba(3, 18, 34, 0.16);
