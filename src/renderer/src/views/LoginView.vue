@@ -1,78 +1,81 @@
 <template>
   <div class="login">
-    <header class="hd">
-      <div class="brand">
-        <img class="brand-logo" :src="logoUrl" alt="" />
-        <span class="brand-name">审查调查工作平台</span>
-      </div>
-      <WindowControls class="win-ctl" />
-    </header>
-
-    <main class="body">
-      <div class="inner">
-        <div class="lock" aria-hidden="true">
-          <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="45" cy="19" r="7.5" />
-            <path d="M45 26.5v19" />
-            <path d="M45 36.5h6M45 42h5" />
-            <rect x="12" y="25" width="29" height="25" rx="4.5" fill="#fff" />
-            <path d="M19.5 25v-6.2a7 7 0 0 1 14 0V25" />
-            <circle cx="26.5" cy="36" r="2.8" />
-            <path d="M26.5 38.8v4.6" />
-          </svg>
+    <section class="card">
+      <header class="card-hd">
+        <div class="brand">
+          <img class="brand-logo" :src="logoUrl" alt="" />
+          <span class="brand-name">审查调查工作平台</span>
         </div>
+        <WindowControls class="win-ctl" />
+      </header>
 
+      <div class="intro">
         <h2>欢迎登录</h2>
-
-        <el-form
-          ref="formRef"
-          class="form"
-          :model="form"
-          :rules="rules"
-          label-position="top"
-          hide-required-asterisk
-          @submit.prevent="submit"
-        >
-          <div class="flabel">用户名</div>
-          <el-form-item prop="username">
-            <el-autocomplete
-              v-model="form.username"
-              :fetch-suggestions="suggestAccounts"
-              :trigger-on-focus="true"
-              value-key="username"
-              placeholder=""
-              aria-label="用户名"
-              autocomplete="username"
-              @focus="onFocus"
-              @blur="onBlur"
-              @input="onInput"
-              @select="pickAccount"
-            />
-          </el-form-item>
-
-          <div class="flabel">密码</div>
-          <el-form-item prop="password">
-            <el-input
-              v-model="form.password"
-              type="password"
-              placeholder=""
-              aria-label="密码"
-              autocomplete="current-password"
-              show-password
-            />
-          </el-form-item>
-
-          <el-checkbox v-model="remember" class="remember">记住密码</el-checkbox>
-
-          <el-button class="submit" :loading="loading" native-type="submit">登 录</el-button>
-        </el-form>
-
-        <div class="acct">
-          <div class="acct-title">默认账号：</div>
-          <div class="acct-line">用户名: admin&nbsp;&nbsp;&nbsp;&nbsp;密码: admin123</div>
-        </div>
+        <p>请使用管理员账号登录系统</p>
       </div>
-    </main>
+
+      <el-form
+        ref="formRef"
+        class="form"
+        :model="form"
+        :rules="rules"
+        label-position="top"
+        hide-required-asterisk
+        @submit.prevent="submit"
+      >
+        <el-form-item prop="username">
+          <el-autocomplete
+            v-model="form.username"
+            :fetch-suggestions="suggestAccounts"
+            :trigger-on-focus="true"
+            value-key="username"
+            placeholder="请输入用户名"
+            aria-label="用户名"
+            autocomplete="username"
+            @focus="onFocus"
+            @blur="onBlur"
+            @input="onInput"
+            @select="pickAccount"
+          >
+            <template #prefix>
+              <svg class="fico" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.6" stroke="currentColor" stroke-width="1.6"/><path d="M5 20c0-3.5 3.1-5.6 7-5.6s7 2.1 7 5.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            </template>
+          </el-autocomplete>
+        </el-form-item>
+
+        <el-form-item prop="password">
+          <el-input
+            v-model="form.password"
+            type="password"
+            placeholder="请输入密码"
+            aria-label="密码"
+            autocomplete="current-password"
+            show-password
+          >
+            <template #prefix>
+              <svg class="fico" viewBox="0 0 24 24" fill="none"><rect x="5" y="10.5" width="14" height="9" rx="2.2" stroke="currentColor" stroke-width="1.6"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5" stroke="currentColor" stroke-width="1.6"/></svg>
+            </template>
+          </el-input>
+        </el-form-item>
+
+        <div class="row">
+          <el-checkbox v-model="remember" class="remember">记住密码</el-checkbox>
+          <button type="button" class="forgot" @click="onForgot">忘记密码？</button>
+        </div>
+
+        <el-button class="submit" :loading="loading" native-type="submit">登 录</el-button>
+      </el-form>
+
+      <div class="acct">
+        <span class="acct-label">默认账号</span>
+        <span class="acct-val">admin / admin123</span>
+      </div>
+
+      <footer class="foot">
+        <span>数据加密保存在本机 · 断网可用</span>
+        <span class="ver">v{{ version }}</span>
+      </footer>
+    </section>
   </div>
 </template>
 
@@ -131,6 +134,10 @@ function suggestAccounts(query: string, done: (items: RememberedAccount[]) => vo
     return
   }
   done(pool.filter((a) => a.username.toLowerCase().includes(q)))
+}
+
+function onForgot(): void {
+  ElMessage.info('请联系系统管理员重置密码')
 }
 
 function pickAccount(item: RememberedAccount): void {
@@ -198,110 +205,102 @@ async function submit(): Promise<void> {
 <style scoped>
 .login {
   height: 100%;
-  display: flex;
-  flex-direction: column;
-  background: #fff;
-  color: #1f2329;
-  overflow: hidden;
-}
-.hd {
-  position: relative;
-  flex: 0 0 100px;
   display: grid;
   place-items: center;
-  background: #1f6fb2;
+  padding: 22px;
+  overflow: auto;
+  background: #eef5fb;
+  color: #14212e;
+}
+.card {
+  width: min(440px, 100%);
+  padding: 24px 30px 16px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 18px 44px rgba(24, 74, 120, 0.14), 0 2px 6px rgba(24, 74, 120, 0.06);
+}
+.card-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   -webkit-app-region: drag;
   user-select: none;
 }
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
 }
 .brand-logo {
-  width: 30px;
-  height: 30px;
-  border-radius: 7px;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28);
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
 }
 .brand-name {
-  color: #fff;
-  font-size: 19px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-indent: 0.1em;
+  font-size: 16.5px;
+  font-weight: 700;
+  color: #14212e;
+  letter-spacing: 0.02em;
 }
 .win-ctl {
-  position: absolute;
-  top: 10px;
-  right: 12px;
+  color: #64748b;
+  --wc-hover: rgba(31, 111, 178, 0.12);
   -webkit-app-region: no-drag;
-  color: #fff;
-  --wc-hover: rgba(255, 255, 255, 0.16);
 }
-.body {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  background: #fff;
-  display: flex;
-  justify-content: center;
+.intro {
+  margin: 28px 0 22px;
 }
-.inner {
-  width: 344px;
-  max-width: calc(100% - 64px);
-  padding: 34px 0 26px;
-}
-.lock {
-  width: 64px;
-  height: 64px;
-  margin: 0 auto 20px;
-  color: #141414;
-}
-.lock svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-h2 {
-  margin: 0 0 26px;
-  text-align: center;
-  font-size: 20px;
+.intro h2 {
+  margin: 0;
+  font-size: 27px;
   font-weight: 700;
-  letter-spacing: 0.12em;
-  color: #1f2329;
+  letter-spacing: 0.02em;
+  color: #14212e;
+}
+.intro p {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: #7b8794;
 }
 .form :deep(.el-form-item) {
-  margin-bottom: 0;
-}
-.flabel {
-  font-size: 13px;
-  color: #303740;
-  margin: 0 0 7px;
-  line-height: 1.4;
+  margin-bottom: 16px;
 }
 .form :deep(.el-input__wrapper) {
-  height: 36px;
-  border-radius: 2px;
-  box-shadow: 0 0 0 1px #d8dde3 inset;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 8px;
   background: #fff;
-  padding: 0 10px;
+  box-shadow: 0 0 0 1px #dbe4ee inset;
+  transition: box-shadow 0.15s ease;
+}
+.form :deep(.el-input__wrapper:hover) {
+  box-shadow: 0 0 0 1px #c2d4e4 inset;
 }
 .form :deep(.el-input__wrapper.is-focus) {
-  box-shadow: 0 0 0 1px #1f6fb2 inset;
+  box-shadow: 0 0 0 1px #1f6fb2 inset, 0 0 0 3px rgba(31, 111, 178, 0.12);
 }
 .form :deep(.el-input__inner) {
   font-size: 13.5px;
-  color: #1f2329;
+  color: #14212e;
 }
 .form :deep(.el-autocomplete) {
   width: 100%;
 }
+.fico {
+  width: 16px;
+  height: 16px;
+  color: #93a1b0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 2px 0 18px;
+}
 .remember {
-  margin-top: 4px;
   height: auto;
-  --el-checkbox-text-color: #303740;
-  --el-checkbox-checked-text-color: #303740;
+  --el-checkbox-text-color: #3a4a5a;
+  --el-checkbox-checked-text-color: #3a4a5a;
 }
 .form :deep(.el-checkbox__label) {
   font-size: 13px;
@@ -309,11 +308,23 @@ h2 {
 .form :deep(.el-checkbox__inner) {
   width: 15px;
   height: 15px;
-  border-radius: 2px;
+  border-radius: 3px;
 }
 .form :deep(.el-checkbox__input.is-checked .el-checkbox__inner) {
   background: #1f6fb2;
   border-color: #1f6fb2;
+}
+.forgot {
+  border: 0;
+  padding: 0;
+  background: none;
+  font-size: 13px;
+  color: #1f6fb2;
+  cursor: pointer;
+}
+.forgot:hover {
+  color: #175a93;
+  text-decoration: underline;
 }
 .submit {
   --el-button-bg-color: #1f6fb2;
@@ -325,15 +336,14 @@ h2 {
   --el-button-active-bg-color: #10456f;
   --el-button-active-border-color: #10456f;
   width: 100%;
-  height: 40px;
-  margin-top: 18px;
-  border-radius: 2px;
+  height: 46px;
+  border-radius: 8px;
   background-color: #1f6fb2 !important;
   border-color: #1f6fb2 !important;
   color: #fff !important;
-  font-size: 14px;
-  letter-spacing: 0.35em;
-  text-indent: 0.35em;
+  font-size: 15px;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
 }
 .submit:hover,
 .submit:focus {
@@ -342,23 +352,28 @@ h2 {
   color: #fff !important;
 }
 .acct {
-  margin-top: 24px;
-  padding: 10px 12px;
-  background: #f4f5f6;
-  line-height: 1.85;
-}
-.acct-title {
+  margin-top: 18px;
+  padding: 12px 16px;
+  background: #f2f7fc;
+  border-radius: 8px;
   font-size: 12.5px;
-  font-weight: 700;
-  color: #3a414a;
+  color: #5a6b7c;
 }
-.acct-line {
-  font-size: 12.5px;
-  color: #6a737d;
+.acct-label {
+  margin-right: 8px;
+  font-weight: 600;
+  color: #14212e;
+}
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 18px;
+  font-size: 12px;
+  color: #93a1b0;
 }
 @media (max-width: 560px) {
-  .hd { flex-basis: 88px; }
-  .hd-title { font-size: 19px; }
-  .inner { padding-top: 26px; }
+  .card { padding: 20px 20px 14px; }
+  .intro h2 { font-size: 23px; }
 }
 </style>
