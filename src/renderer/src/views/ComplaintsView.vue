@@ -121,7 +121,7 @@
       <el-table-column label="被反映对象" :width="w('对象')" class-name="cell-target">
         <template #default="{ row }">
           <el-tooltip :content="targetFull(row)" placement="top" :show-after="350" popper-class="target-tip">
-            <div class="target-main" @click="openDetail(row)">{{ targetPrimary(row) }}</div>
+            <div class="target-main">{{ targetPrimary(row) }}</div>
           </el-tooltip>
           <div class="target-sub">{{ targetSub(row) }}</div>
         </template>
@@ -1632,9 +1632,12 @@ function editFromDetail(): void {
 }
 
 /** 单击行看详情；操作列/勾选/行内按钮不触发 */
-function onRowClick(row: Row, _column: unknown, event?: MouseEvent): void {
+function onRowClick(row: Row, column: unknown, event?: MouseEvent): void {
+  // 只有编号列可以点开详情，其余列点击不触发
+  const prop = (column as { property?: string } | null)?.property
+  if (prop !== 'OriginalCode') return
   const el = event?.target as HTMLElement | null
-  if (el?.closest('.cell-actions, .el-checkbox, .el-button, .el-dropdown, .code-link, .target-main')) return
+  if (el?.closest('.cell-actions, .el-checkbox, .el-button, .el-dropdown, .code-link')) return
   void openDetail(row)
 }
 
@@ -2680,7 +2683,6 @@ onMounted(async () => {
   -webkit-box-orient: vertical;
   overflow: hidden;
   white-space: normal;
-  cursor: pointer;
   font-size: 0.8125rem;
   color: var(--ink);
   line-height: 1.35;
