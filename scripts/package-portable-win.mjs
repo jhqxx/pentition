@@ -77,13 +77,16 @@ fs.writeFileSync(
 const zip = path.join(release, `${folderName}.zip`)
 fs.rmSync(zip, { force: true })
 const isWin = process.platform === 'win32'
+const hasZip = spawnSync('sh', ['-c', 'command -v zip'], { stdio: 'ignore' }).status === 0
 const res = isWin
   ? spawnSync(
       'powershell',
       ['-NoProfile', '-Command', `Compress-Archive -LiteralPath '${stage}' -DestinationPath '${zip}' -Force`],
       { stdio: 'inherit' },
     )
-  : spawnSync('zip', ['-qry', zip, folderName], { cwd: stageRoot, stdio: 'inherit' })
+  : hasZip
+    ? spawnSync('zip', ['-qry', zip, folderName], { cwd: stageRoot, stdio: 'inherit' })
+    : spawnSync('python3', ['-m', 'zipfile', '-c', zip, folderName], { cwd: stageRoot, stdio: 'inherit' })
 if (res.status !== 0) {
   console.error('[portable-win] 压缩失败')
   process.exit(res.status ?? 1)
