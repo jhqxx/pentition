@@ -86,9 +86,21 @@
         </el-form>
 
         <div class="acct">
-          <div class="acct-title">默认账号：</div>
-          <div class="acct-line">用户名: admin&nbsp;&nbsp;&nbsp;&nbsp;密码: admin123</div>
+          <div class="acct-title">初始默认账户</div>
+          <div class="acct-line">
+            <code class="chip">admin</code>
+            <span class="sep">/</span>
+            <code class="chip">admin123</code>
+          </div>
         </div>
+
+        <footer class="foot">
+          <span class="foot-left">
+            <svg class="foot-ico" viewBox="0 0 24 24" fill="none"><rect x="5" y="10.5" width="14" height="9" rx="2.2" stroke="currentColor" stroke-width="1.6"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5" stroke="currentColor" stroke-width="1.6"/></svg>
+            数据加密保存在本机 · 断网可用
+          </span>
+          <span class="ver">v{{ version }}</span>
+        </footer>
       </div>
     </main>
   </div>
@@ -374,45 +386,83 @@ h2 {
   border-color: #1f6fb2;
 }
 .submit {
-  --el-button-bg-color: #1f6fb2;
+  --el-button-bg-color: #2f7cc1;
   --el-button-text-color: #fff;
-  --el-button-border-color: #1f6fb2;
-  --el-button-hover-bg-color: #175a93;
+  --el-button-border-color: #2f7cc1;
+  --el-button-hover-bg-color: #276aa8;
   --el-button-hover-text-color: #fff;
-  --el-button-hover-border-color: #175a93;
-  --el-button-active-bg-color: #10456f;
-  --el-button-active-border-color: #10456f;
+  --el-button-hover-border-color: #276aa8;
+  --el-button-active-bg-color: #1f5c92;
+  --el-button-active-border-color: #1f5c92;
   width: 100%;
-  height: 40px;
+  height: 48px;
   margin-top: 20px;
-  border-radius: 6px;
-  background-color: #1f6fb2 !important;
-  border-color: #1f6fb2 !important;
+  border-radius: 10px;
+  background-color: #2f7cc1 !important;
+  border-color: #2f7cc1 !important;
   color: #fff !important;
-  font-size: 14px;
-  letter-spacing: 0.35em;
-  text-indent: 0.35em;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.45em;
+  text-indent: 0.45em;
+  box-shadow: 0 6px 14px rgba(47, 124, 193, 0.22);
 }
 .submit:hover,
 .submit:focus {
-  background-color: #175a93 !important;
-  border-color: #175a93 !important;
+  background-color: #276aa8 !important;
+  border-color: #276aa8 !important;
   color: #fff !important;
 }
 .acct {
-  margin-top: 24px;
-  padding: 10px 12px;
-  background: #f4f5f6;
-  line-height: 1.85;
+  margin-top: 18px;
+  padding: 12px 16px;
+  background: #f4f9fe;
+  border: 1px solid #e2ecf7;
+  border-radius: 10px;
 }
 .acct-title {
+  margin-bottom: 8px;
   font-size: 12.5px;
-  font-weight: 700;
-  color: #3a414a;
+  color: #7b8794;
 }
 .acct-line {
-  font-size: 12.5px;
-  color: #6a737d;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.chip {
+  padding: 3px 10px;
+  background: #fff;
+  border: 1px solid #e2ecf7;
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  color: #14212e;
+}
+.sep {
+  color: #b6c2cf;
+}
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #eef2f6;
+  font-size: 12px;
+  color: #8a97a5;
+}
+.foot-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.foot-ico {
+  width: 14px;
+  height: 14px;
+}
+.ver {
+  color: #a8b4c0;
 }
 @media (max-width: 560px) {
   .hd { flex-basis: 88px; }
