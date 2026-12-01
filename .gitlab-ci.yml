@@ -79,11 +79,22 @@ build-windows:
     - pnpm exec electron-builder --win nsis portable --x64 --publish never
     - node scripts/package-portable-win.mjs
     - ls -lh release/*.exe release/*-win-x64-portable.zip
+    - |
+      set -eu
+      VER=$(node -p "require('./package.json').version")
+      for f in release/*-win-x64-portable.zip; do
+        name=$(basename "$f")
+        encoded=$(printf '%s' "$name" | sed 's/ /%20/g')
+        url="$GITLAB_API/projects/$GITLAB_PROJECT_ID/packages/generic/$GITLAB_PKG_NAME/$VER/$encoded"
+        code=$(curl -s -o /tmp/zip-up.log -w '%{http_code}' --upload-file "$f" \
+               -H "PRIVATE-TOKEN: $GITLAB_TOKEN" "$url")
+        echo "upload $name => HTTP $code"
+        if [ "$code" != "201" ] && [ "$code" != "200" ]; then cat /tmp/zip-up.log; exit 1; fi
+      done
   artifacts:
     name: "Petition-$APP_VERSION"
     paths:
       - release/*.exe
-      - release/*-win-x64-portable.zip
       - release/*.yml
       - release/*.blockmap
     expire_in: 1 week
@@ -100,7 +111,7 @@ upload-package:
   script:
     - |
       set -eu
-      for f in release/*.exe release/*-win-x64-portable.zip; do
+      for f in release/*.exe; do
         name=$(basename "$f")
         encoded=$(printf '%s' "$name" | sed 's/ /%20/g')
         url="$GITLAB_API/projects/$GITLAB_PROJECT_ID/packages/generic/$GITLAB_PKG_NAME/$APP_VERSION/$encoded"
