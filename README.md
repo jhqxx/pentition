@@ -175,7 +175,7 @@ SQLite 单文件，主进程独占。默认使用 Electron 内置的 **`node:sql
 
 - **示例库**：全新安装（既无旧版本数据、`data/` 里也无库）时，会把随包发布的 `resources/seed/petition.db` 复制过去，打开即有数据（83 条线索 / 26 条信访件 / 141 位被反映人）；只要机器上有旧版本数据，就优先迁移真实数据，示例库不会覆盖。
 - **运行日志**：写在 `data/logs/app-YYYY-MM-DD.log`（控制台输出同时落盘）。数据库初始化失败时会弹窗给出数据目录与日志路径。
-- **升级兼容**：启动时会修掉旧版本可能留下的「迁移做到一半」状态——失效视图（如 `ComplaintAll` 引用了不存在的 `Clue`）会先删除、残留的 `Complaint_legacy` / `ComplaintAttachment_new` 会被还原，再走正常的拆表迁移，避免一次失败让新旧版本都打不开。
+- **升级兼容**：启动时会修掉旧版本可能留下的「迁移做到一半」状态——失效视图（如 `ComplaintAll` 引用了不存在的 `Clue`）会先删除、残留的 `Complaint_legacy` / `ComplaintAttachment_new` 会被还原，再走正常的拆表迁移，避免一次失败让新旧版本都打不开；旧库缺少后来新增的预设字典项（如“政治面貌 / 预备党员”）时也会自动补齐。
 - **附件**：按**原始编号**分目录存放 `Attachments/<原始编号>/<时间戳>_<随机>.<扩展名>`，老数据启动时自动归位；设置页可把附件根目录改到别处。
 - **表结构**（与原项目逐字对齐）：`Users` / `Clue`（问题线索，50 列） / `Complaint`（信访件，50 列） / `ComplaintAll`（视图：`Clue ∪ Complaint`，所有读查询的统一入口） / `ComplaintAttachment`（按 `OriginalCode` 关联，因一个编号可能落在两张表，视图 / 表上不再建外键） / `DictionaryClass` / `DictionaryItem` / `OperationLog`。老库是「单表 + `Category` 区分」的结构，启动时自动拆成 `Clue` + `Complaint` 两张表（按列名搬数据，附件表重建为无外键）。
 - **种子数据**：首次启动自动灌入原库种子：2 个用户、17 个字典分类、91 个字典项、7 条信访记录、4 条附件记录、387 条操作日志，源数据在 `src/main/seed/petition-seed.json`。

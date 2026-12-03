@@ -371,6 +371,103 @@ function migrateSplitComplaint(handle: SqliteHandle): void {
   }
 }
 
+interface RequiredDictItem {
+  className: string
+  itemKey: string
+  itemValue: string
+  sortOrder: number
+  description: string
+}
+
+/** 后续版本新增的预设字典项：旧库升级时按 ItemKey 幂等补齐，不覆盖用户已有修改。 */
+const REQUIRED_DICT_ITEMS: RequiredDictItem[] = [
+  {
+    className: '政治面貌',
+    itemKey: 'ZZ1003',
+    itemValue: '预备党员',
+    sortOrder: 1,
+    description: '预备党员',
+  },
+  {
+    className: '处置形态',
+    itemKey: 'XT1003',
+    itemValue: '第三种形态',
+    sortOrder: 3,
+    description: '第三种形态',
+  },
+  {
+    className: '处置形态',
+    itemKey: 'XT1004',
+    itemValue: '第四种形态',
+    sortOrder: 4,
+    description: '第四种形态',
+  },
+]
+
+function ensureRequiredDictItems(handle: SqliteHandle): string[] {
+  const added: string[] = []
+  const time = now()
+  for (const item of REQUIRED_DICT_ITEMS) {
+    const classRow = handle
+      .prepare('SELECT Id, IsDeleted FROM DictionaryClass WHERE ClassName = @className')
+      .get({ className: item.className }) as { Id: number; IsDeleted: number } | undefined
+    if (!classRow) continue
+    if (classRow.IsDeleted) {
+      handle
+        .prepare('UPDATE DictionaryClass SET IsDeleted = 0, DeleteTime = NULL, UpdateTime = @time WHERE Id = @id')
+        .run({ id: classRow.Id, time })
+    }
+
+    const existing = handle
+      .prepare('SELECT Id, IsDeleted FROM DictionaryItem WHERE ClassId = @classId AND ItemKey = @itemKey')
+      .get({ classId: classRow.Id, itemKey: item.itemKey }) as { Id: number; IsDeleted: number } | undefined
+    if (existing) {
+      if (!existing.IsDeleted) continue
+      const duplicate = handle
+        .prepare(
+          `SELECT Id FROM DictionaryItem
+           WHERE ClassId = @classId AND ItemValue = @itemValue AND IsDeleted = 0 AND Id <> @id`,
+        )
+        .get({ classId: classRow.Id, itemValue: item.itemValue, id: existing.Id }) as { Id: number } | undefined
+      if (duplicate) continue
+      handle
+        .prepare(
+          `UPDATE DictionaryItem SET IsDeleted = 0, DeleteTime = NULL, ItemValue = @itemValue,
+           SortOrder = @sortOrder, Description = @description, UpdateTime = @time WHERE Id = @id`,
+        )
+        .run({
+          id: existing.Id,
+          itemValue: item.itemValue,
+          sortOrder: item.sortOrder,
+          description: item.description,
+          time,
+        })
+      added.push(`${item.className}/${item.itemValue}`)
+      continue
+    }
+
+    const sameValue = handle
+      .prepare('SELECT Id FROM DictionaryItem WHERE ClassId = @classId AND ItemValue = @itemValue AND IsDeleted = 0')
+      .get({ classId: classRow.Id, itemValue: item.itemValue }) as { Id: number } | undefined
+    if (sameValue) continue
+    handle
+      .prepare(
+        `INSERT INTO DictionaryItem (ClassId, ItemKey, ItemValue, SortOrder, Description, CreateTime, UpdateTime)
+         VALUES (@classId, @itemKey, @itemValue, @sortOrder, @description, @time, @time)`,
+      )
+      .run({
+        classId: classRow.Id,
+        itemKey: item.itemKey,
+        itemValue: item.itemValue,
+        sortOrder: item.sortOrder,
+        description: item.description,
+        time,
+      })
+    added.push(`${item.className}/${item.itemValue}`)
+  }
+  return added
+}
+
 export function initDb(): void {
   const p = getPaths()
   fs.mkdirSync(p.attachmentsDir, { recursive: true })
@@ -389,6 +486,8 @@ export function initDb(): void {
   } catch (error) {
     console.error('[db] 种子数据导入失败：', error)
   }
+  const requiredDictsAdded = ensureRequiredDictItems(db)
+  if (requiredDictsAdded.length) console.log(`[db] 已补齐预设字典项：${requiredDictsAdded.join('、')}`)
   const targetsMoved = migrateTargets(db)
   if (targetsMoved > 0) console.log(`[db] 已把 ${targetsMoved} 条记录的被反映人迁入子表 ComplaintTarget`)
   const dictNormalized = normalizeDictStoredValues()

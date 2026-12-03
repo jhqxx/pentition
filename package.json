@@ -1,6 +1,6 @@
 {
   "name": "petition",
-  "version": "0.3.9",
+  "version": "0.4.0",
   "description": "信访管理系统桌面版（审查调查工作平台）— Electron + Vue3 + Element Plus + SQLite",
   "main": "./out/main/index.js",
   "author": "lbxq",

@@ -6,10 +6,13 @@ export interface PortableOptions {
   exePath: string
   appPath: string
   platform: NodeJS.Platform
+  /** electron-builder portable 目标启动子进程时注入：自解压壳所在目录 */
+  portableExecutableDir?: string | null
 }
 
 /**
  * 「随程序一起搬走」的根目录。
+ * - 打包后 Windows portable：自解压壳所在目录（真实进程在 %TEMP%，不能按 exePath 推导）
  * - 打包后 Windows/Linux：可执行文件所在目录（U 盘里通常就是解压目录）
  * - 打包后 macOS：`.app` 所在目录（exe 在 X.app/Contents/MacOS/ 内，要上退三级）
  * - 开发态：项目根目录
@@ -18,6 +21,10 @@ export function portableRoot(options: PortableOptions): string {
   if (!options.isPackaged) return options.appPath
   if (options.platform === 'darwin') {
     return path.resolve(path.dirname(options.exePath), '..', '..', '..')
+  }
+  if (options.platform === 'win32') {
+    const portableDir = options.portableExecutableDir?.trim()
+    if (portableDir) return path.resolve(portableDir)
   }
   return path.dirname(options.exePath)
 }

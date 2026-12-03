@@ -19,6 +19,7 @@ const portableDir = portableDataDir({
   exePath: app.getPath('exe'),
   appPath: app.getAppPath(),
   platform: process.platform,
+  portableExecutableDir: process.env['PORTABLE_EXECUTABLE_DIR'],
 })
 
 let dataDir = envUserData ? path.resolve(envUserData) : portableDir
