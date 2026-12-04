@@ -76,7 +76,7 @@ jobs:
       - run: pnpm build
       - name: 打包 Windows（nsis + portable）
         run: pnpm exec electron-builder --win nsis portable --x64 --publish never
-      - name: 生成 Windows 绿色版（exe + data 压缩包）
+      - name: 生成 Windows 绿色版（完整程序目录 + data 压缩包）
         run: node scripts/package-portable-win.mjs
       - uses: actions/upload-artifact@v4
         with:
@@ -144,7 +144,9 @@ jobs:
           name: Petition ${{ needs.verify.outputs.version }}
           body: |
             Petition ${{ needs.verify.outputs.version }}（信访管理系统桌面版 · 审查调查工作平台）
-            - Windows：安装版 (Setup) + 免安装版 (portable)
+            - Windows 安装版：`Petition-Setup-*.exe`
+            - Windows 绿色目录版（推荐）：`*-win-x64-portable.zip`，解压后运行 `Petition.exe`，启动更快，数据在同级 `data/`
+            - Windows 单文件免安装版：`*-portable.exe`，每次启动会自解压到临时目录，速度较慢
             - macOS：dmg + 绿色版 zip（arm64，未签名；绿色版解压后连 data 一起用）
           files: |
             artifacts/*.exe

@@ -139,18 +139,19 @@ pnpm build:mac      # macOS 本机出 dmg（arm64，未签名）
 pnpm portable:mac   # 在已打包的 .app 基础上，出「app + data」绿色版 zip
 pnpm dist:mac       # 构建 + 出 dmg + 绿色版 zip
 pnpm build:win      # 在 Windows 机器上出 nsis + portable（CI 里由 wine 交叉编译）
-pnpm portable:win   # 在已打包的 exe 基础上，出「exe + data」绿色版 zip（需在 Windows/CI 执行）
+pnpm portable:win   # 在已打包的 win-unpacked 基础上，出「完整程序目录 + data」绿色版 zip（需在 Windows/CI 执行）
 pnpm dist:win       # 构建 + nsis + portable + 绿色版 zip
 ```
 
-macOS 绿色版 `release/Petition-<版本>-mac-arm64-portable.zip` 解压后是 `Petition.app` + `data/`（演示库、附件、settings），整个文件夹拷走即可换机器，不写 `~/Library`。Windows 绿色版 `release/Petition-<版本>-win-x64-portable.zip` 解压后是 `Petition.exe` + `data/`，数据同样跟着文件夹走。CI 的 macOS / Windows 作业都会生成并随 Release 一起上传。
+macOS 绿色版 `release/Petition-<版本>-mac-arm64-portable.zip` 解压后是 `Petition.app` + `data/`（演示库、附件、settings），整个文件夹拷走即可换机器，不写 `~/Library`。Windows 绿色版 `release/Petition-<版本>-win-x64-portable.zip` 解压后是完整的程序目录（`Petition.exe`、运行库等）+ `data/`，直接运行 `Petition.exe` 即可；它不再使用每次启动都解压到 `%TEMP%` 的单文件壳，启动更快。CI 的 macOS / Windows 作业都会生成并随 Release 一起上传。
 
 Windows 安装包由内网 **GitLab Runner** 构建后自动发布到 [GitLab 包仓库](http://10.175.2.11:8082/lbxq/pentition/-/packages) 与 [Releases](http://10.175.2.11:8082/lbxq/pentition/-/releases)；macOS 的 dmg 在 mac 本机构建。
 
 | 产物 | 用途 |
 | --- | --- |
 | `Petition-Setup-x.y.z.exe` | Windows 安装包：装到本机、建开始菜单 / 桌面快捷方式、可在「应用和功能」里卸载 |
-| `Petition-x.y.z-portable.exe` | Windows **免安装**：单个 exe，双击即用，不写注册表，删掉文件就干净 |
+| `Petition-x.y.z-portable.exe` | Windows **单文件免安装**：单个 exe，双击即用；每次启动会自解压到临时目录，速度比绿色目录版慢 |
+| `Petition-x.y.z-win-x64-portable.zip` | Windows **绿色目录版**：解压整个文件夹后运行 `Petition.exe`，启动最快，数据在旁边的 `data/` |
 | `Petition-x.y.z-arm64.dmg` | macOS（Apple Silicon），拖进 Applications；本机 `pnpm build:mac` 产出，不上传 |
 
 免安装版与安装版跑同一份代码、数据都放在程序同级的 `data/`，区别只在「有没有往系统里装东西」。

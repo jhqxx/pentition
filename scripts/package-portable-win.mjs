@@ -1,7 +1,9 @@
 /**
- * 生成 Windows 绿色版压缩包：解压后 Petition.exe + data/ 同目录。
+ * 生成 Windows 绿色版压缩包：解压后是完整的 win-unpacked 目录 + data/。
+ * 不使用单文件 portable.exe：它每次启动都要把数百 MB 运行目录解压到 %TEMP%，
+ * 在 Windows Defender 开启时启动会明显变慢；目录版直接运行 Petition.exe。
  * data 带演示库、附件、默认 settings；整个文件夹拷走即可迁移。
- * 依赖：release/ 下已有 electron-builder 产出的 *portable.exe（CI 的 Windows 作业负责构建）。
+ * 依赖：release/ 下已有 electron-builder 产出的 win-unpacked（CI 的 Windows 作业负责构建）。
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -11,13 +13,9 @@ const root = process.cwd()
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
 const version = pkg.version
 const release = path.join(root, 'release')
-const portableExe = fs
-  .readdirSync(release)
-  .filter((f) => f.toLowerCase().endsWith('portable.exe'))
-  .map((f) => path.join(release, f))[0]
 const unpacked = path.join(release, 'win-unpacked')
-if (!portableExe && !fs.existsSync(path.join(unpacked, 'Petition.exe'))) {
-  console.error('[portable-win] 找不到 *portable.exe 或 win-unpacked/Petition.exe，请先执行 electron-builder --win')
+if (!fs.existsSync(path.join(unpacked, 'Petition.exe'))) {
+  console.error('[portable-win] 找不到 win-unpacked/Petition.exe，请先执行 electron-builder --win')
   process.exit(1)
 }
 
@@ -27,12 +25,7 @@ fs.rmSync(stageRoot, { recursive: true, force: true })
 const stage = path.join(stageRoot, folderName)
 fs.mkdirSync(stage, { recursive: true })
 
-if (portableExe) {
-  fs.copyFileSync(portableExe, path.join(stage, 'Petition.exe'))
-} else {
-  // 没有单文件 portable.exe 时，用 win-unpacked 整目录作为绿色版
-  fs.cpSync(unpacked, stage, { recursive: true })
-}
+fs.cpSync(unpacked, stage, { recursive: true })
 
 const dataDir = path.join(stage, 'data')
 fs.mkdirSync(dataDir, { recursive: true })
@@ -48,8 +41,8 @@ fs.writeFileSync(
     {
       dbPath: 'petition.db',
       attachmentsDir: 'Attachments',
-    importDir: 'Attachments/导入',
-    exportDir: 'Attachments/导出',
+      importDir: 'Attachments/导入',
+      exportDir: 'Attachments/导出',
       letterSlaDays: 60,
       clueSlaDays: 60,
       soonDays: 15,
@@ -77,7 +70,7 @@ fs.writeFileSync(
 const zip = path.join(release, `${folderName}.zip`)
 fs.rmSync(zip, { force: true })
 const isWin = process.platform === 'win32'
-const hasZip = spawnSync('sh', ['-c', 'command -v zip'], { stdio: 'ignore' }).status === 0
+const hasZip = !isWin && spawnSync('sh', ['-c', 'command -v zip'], { stdio: 'ignore' }).status === 0
 const res = isWin
   ? spawnSync(
       'powershell',
