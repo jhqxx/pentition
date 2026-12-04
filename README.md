@@ -143,7 +143,7 @@ pnpm portable:win   # 在已打包的 win-unpacked 基础上，出「完整程�
 pnpm dist:win       # 构建 + nsis + portable + 绿色版 zip
 ```
 
-macOS 绿色版 `release/Petition-<版本>-mac-arm64-portable.zip` 解压后是 `Petition.app` + `data/`（演示库、附件、settings），整个文件夹拷走即可换机器，不写 `~/Library`。Windows 绿色版 `release/Petition-<版本>-win-x64-portable.zip` 解压后是完整的程序目录（`Petition.exe`、运行库等）+ `data/`，直接运行 `Petition.exe` 即可；它不再使用每次启动都解压到 `%TEMP%` 的单文件壳，启动更快。CI 的 macOS / Windows 作业都会生成并随 Release 一起上传。
+macOS 绿色版 `release/Petition-<版本>-mac-arm64-portable.zip` 解压后是 `Petition.app` + `data/`（默认 settings，首次启动生成数据库），整个文件夹拷走即可换机器，不写 `~/Library`。Windows 绿色版 `release/Petition-<版本>-win-x64-portable.zip` 解压后是完整的程序目录（`Petition.exe`、运行库等）+ `data/`，直接运行 `Petition.exe` 即可；它不再使用每次启动都解压到 `%TEMP%` 的单文件壳，启动更快。CI 的 macOS / Windows 作业都会生成并随 Release 一起上传。
 
 Windows 安装包由内网 **GitLab Runner** 构建后自动发布到 [GitLab 包仓库](http://10.175.2.11:8082/lbxq/pentition/-/packages) 与 [Releases](http://10.175.2.11:8082/lbxq/pentition/-/releases)；macOS 的 dmg 在 mac 本机构建。
 
@@ -172,16 +172,14 @@ SQLite 单文件，主进程独占。默认使用 Electron 内置的 **`node:sql
 | 打包后 · Windows / Linux | 可执行文件同级的 `data/` |
 | 打包后 · macOS | `.app` 同级的 `data/`（`X.app` 与 `data` 并排放） |
 
-`data/` 内含 `petition.db`、`Attachments/`、`settings.json`、`login.json`。首次启动若该目录没有数据库，会自动把系统旧目录（如 `~/Library/Application Support/petition-desktop`）里的数据复制一份过来，旧目录原样保留、可随时回退。`settings.json` 与附件表里的路径都只存相对路径，历史绝对路径（含早期 .NET 版写进来的 `C:\...`）会在启动时自动改写。自动化冒烟测试可用 `MALL_USER_DATA` 临时指定数据目录。
+绿色包解压后 `data/` 默认只有 `settings.json`；首次启动会生成 `petition.db`、`Attachments/`、`login.json`。若目录里没有数据库，会先把系统旧目录（如 `~/Library/Application Support/petition-desktop`）里的数据复制一份过来，旧目录原样保留、可随时回退。`settings.json` 与附件表里的路径都只存相对路径，历史绝对路径（含早期 .NET 版写进来的 `C:\...`）会在启动时自动改写。自动化冒烟测试可用 `MALL_USER_DATA` 临时指定数据目录。
 
-- **示例库**：全新安装（既无旧版本数据、`data/` 里也无库）时，会把随包发布的 `resources/seed/petition.db` 复制过去，打开即有数据（83 条线索 / 26 条信访件 / 141 位被反映人）；只要机器上有旧版本数据，就优先迁移真实数据，示例库不会覆盖。
+- **基础种子库**：全新安装（既无旧版本数据、`data/` 里也无库）时，会把随包发布的 `resources/seed/petition.db` 复制过去。基础库只含管理员账号和 17 类预设字典，不包含任何线索、信访、被反映人、附件或操作日志。
 - **运行日志**：写在 `data/logs/app-YYYY-MM-DD.log`（控制台输出同时落盘）。数据库初始化失败时会弹窗给出数据目录与日志路径。
 - **升级兼容**：启动时会修掉旧版本可能留下的「迁移做到一半」状态——失效视图（如 `ComplaintAll` 引用了不存在的 `Clue`）会先删除、残留的 `Complaint_legacy` / `ComplaintAttachment_new` 会被还原，再走正常的拆表迁移，避免一次失败让新旧版本都打不开；旧库缺少后来新增的预设字典项（如“政治面貌 / 预备党员”）时也会自动补齐。
 - **附件**：按**原始编号**分目录存放 `Attachments/<原始编号>/<时间戳>_<随机>.<扩展名>`，老数据启动时自动归位；设置页可把附件根目录改到别处。
 - **表结构**（与原项目逐字对齐）：`Users` / `Clue`（问题线索，50 列） / `Complaint`（信访件，50 列） / `ComplaintAll`（视图：`Clue ∪ Complaint`，所有读查询的统一入口） / `ComplaintAttachment`（按 `OriginalCode` 关联，因一个编号可能落在两张表，视图 / 表上不再建外键） / `DictionaryClass` / `DictionaryItem` / `OperationLog`。老库是「单表 + `Category` 区分」的结构，启动时自动拆成 `Clue` + `Complaint` 两张表（按列名搬数据，附件表重建为无外键）。
-- **种子数据**：首次启动自动灌入原库种子：2 个用户、17 个字典分类、91 个字典项、7 条信访记录、4 条附件记录、387 条操作日志，源数据在 `src/main/seed/petition-seed.json`。
-
-> 原库有 2 条附件的 `OriginalCode='asda'` 指向已不存在的案件（历史脏数据），原样保留；新增附件时会在应用层校验编号是否存在于 `Clue ∪ Complaint`。
+- **种子数据**：首次启动只灌入基础配置：1 个管理员、17 个字典分类、94 个字典项；业务表保持为空，源数据在 `src/main/seed/petition-seed.json`。
 
 ---
 
@@ -198,7 +196,7 @@ src/renderer/   Vue 3 界面：views（登录/首页/线索/信访/表单/字典
                 layout、router、styles
 scripts/        afterPack.cjs：按平台裁剪依赖里的预编译产物
 build/          应用图标（icon.ico / icon.icns / icon.png，electron-builder 打包用）
-resources/seed/ 随包示例数据库 petition.db
+resources/seed/ 随包基础数据库 petition.db（仅管理员和预设字典）
 docs/           设计文档、选型评估、界面截图
 ```
 

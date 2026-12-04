@@ -41,8 +41,8 @@ if (!envUserData) {
 installLogging(dataDir)
 console.log(`[portable] 数据目录：${dataDir}`)
 
-// 全新安装（既没有旧版本数据、data 里也还没有库）时，把随包发布的示例库带过去，
-// 保证打开就能看到数据，而不是一张空表。
+// 全新安装（既没有旧版本数据、data 里也还没有库）时，复制随包发布的基础库：
+// 只有管理员账号和预设字典，不包含任何线索、信访、附件或操作日志。
 if (!envUserData && !fs.existsSync(path.join(dataDir, 'petition.db'))) {
   const seedCandidates = [
     path.join(process.resourcesPath ?? '', 'seed', 'petition.db'),
@@ -52,13 +52,9 @@ if (!envUserData && !fs.existsSync(path.join(dataDir, 'petition.db'))) {
   if (seed) {
     try {
       fs.copyFileSync(seed, path.join(dataDir, 'petition.db'))
-      const seedAttachments = path.join(path.dirname(seed), 'Attachments')
-      if (fs.existsSync(seedAttachments)) {
-        fs.cpSync(seedAttachments, path.join(dataDir, 'Attachments'), { recursive: true })
-      }
-      console.log(`[portable] 已复制随包示例数据：${seed}`)
+      console.log(`[portable] 已复制随包基础数据：${seed}`)
     } catch (error) {
-      console.error('[portable] 复制示例数据失败：', error)
+      console.error('[portable] 复制基础数据失败：', error)
     }
   }
 }

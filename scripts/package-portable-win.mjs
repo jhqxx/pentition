@@ -2,7 +2,7 @@
  * 生成 Windows 绿色版压缩包：解压后是完整的 win-unpacked 目录 + data/。
  * 不使用单文件 portable.exe：它每次启动都要把数百 MB 运行目录解压到 %TEMP%，
  * 在 Windows Defender 开启时启动会明显变慢；目录版直接运行 Petition.exe。
- * data 带演示库、附件、默认 settings；整个文件夹拷走即可迁移。
+ * data 只带默认 settings；首次启动会迁移旧数据，或复制仅含账号/字典的基础库。
  * 依赖：release/ 下已有 electron-builder 产出的 win-unpacked（CI 的 Windows 作业负责构建）。
  */
 import fs from 'node:fs'
@@ -29,12 +29,6 @@ fs.cpSync(unpacked, stage, { recursive: true })
 
 const dataDir = path.join(stage, 'data')
 fs.mkdirSync(dataDir, { recursive: true })
-const seedDb = path.join(root, 'resources', 'seed', 'petition.db')
-if (fs.existsSync(seedDb)) fs.copyFileSync(seedDb, path.join(dataDir, 'petition.db'))
-const seedAttachments = path.join(root, 'resources', 'seed', 'Attachments')
-if (fs.existsSync(seedAttachments)) {
-  fs.cpSync(seedAttachments, path.join(dataDir, 'Attachments'), { recursive: true })
-}
 fs.writeFileSync(
   path.join(dataDir, 'settings.json'),
   JSON.stringify(
@@ -60,7 +54,7 @@ fs.writeFileSync(
     '',
     '1. 解压整个文件夹，不要只把 Petition.exe 拖出来；',
     '2. 双击 Petition.exe 即可使用；',
-    '3. 所有数据都在旁边的 data 文件夹里（petition.db、Attachments），',
+    '3. 所有数据都在旁边的 data 文件夹里（首次启动后生成 petition.db、Attachments），',
     '   整个文件夹拷到 U 盘或另一台 Windows 电脑就能继续用；',
     '4. 若被杀毒软件拦截，请添加信任或允许运行。',
     '',

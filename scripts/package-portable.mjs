@@ -1,6 +1,6 @@
 /**
  * 生成 macOS 绿色版压缩包：解压后目录里就是 Petition.app + data/。
- * data 里带演示数据库、附件和默认 settings，双击即可用，整包拷走即可迁移。
+ * data 里只带默认 settings；首次启动会迁移旧数据，或复制仅含账号/字典的基础库。
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -26,20 +26,14 @@ fs.cpSync(appDir, path.join(stage, `${product}.app`), { recursive: true, verbati
 
 const dataDir = path.join(stage, 'data')
 fs.mkdirSync(dataDir, { recursive: true })
-const seedDb = path.join(root, 'resources', 'seed', 'petition.db')
-if (fs.existsSync(seedDb)) fs.copyFileSync(seedDb, path.join(dataDir, 'petition.db'))
-const seedAttachments = path.join(root, 'resources', 'seed', 'Attachments')
-if (fs.existsSync(seedAttachments)) {
-  fs.cpSync(seedAttachments, path.join(dataDir, 'Attachments'), { recursive: true })
-}
 fs.writeFileSync(
   path.join(dataDir, 'settings.json'),
   JSON.stringify(
     {
       dbPath: 'petition.db',
       attachmentsDir: 'Attachments',
-    importDir: 'Attachments/导入',
-    exportDir: 'Attachments/导出',
+      importDir: 'Attachments/导入',
+      exportDir: 'Attachments/导出',
       letterSlaDays: 60,
       clueSlaDays: 60,
       soonDays: 15,
@@ -57,7 +51,7 @@ fs.writeFileSync(
     '',
     '1. 解压整个文件夹，不要只拖 Petition.app；',
     '2. 双击 Petition.app 即可使用；',
-    '3. 所有数据都在旁边的 data 文件夹里（petition.db、Attachments），',
+    '3. 所有数据都在旁边的 data 文件夹里（首次启动后生成 petition.db、Attachments），',
     '   整个文件夹拷到 U 盘或另一台 Mac 就能继续用；',
     '4. 首次打开若被系统拦截，右键 Petition.app → 打开，或执行：',
     '   xattr -dr com.apple.quarantine Petition.app',

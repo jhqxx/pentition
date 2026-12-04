@@ -144,6 +144,7 @@ jobs:
           name: Petition ${{ needs.verify.outputs.version }}
           body: |
             Petition ${{ needs.verify.outputs.version }}（信访管理系统桌面版 · 审查调查工作平台）
+            - 种子数据已清理：仅保留管理员账号和预设字典，不含线索、信访、附件、操作日志等测试数据
             - Windows 安装版：`Petition-Setup-*.exe`
             - Windows 绿色目录版（推荐）：`*-win-x64-portable.zip`，解压后运行 `Petition.exe`，启动更快，数据在同级 `data/`
             - Windows 单文件免安装版：`*-portable.exe`，每次启动会自解压到临时目录，速度较慢

@@ -259,7 +259,7 @@ export function countRows(conn: SqliteHandle, table: string): number {
 
 export function seedIfEmpty(conn: SqliteHandle): void {
   if (countRows(conn, 'Users') > 0) return
-  // 原库存在 2 条指向不存在案件的附件（OriginalCode='asda'），灌种子时关掉外键以原样保留
+  // 种子只包含基础账号和预设字典；业务表不预置测试数据
   conn.pragma('foreign_keys = OFF')
   try {
     conn.transaction(() => {
