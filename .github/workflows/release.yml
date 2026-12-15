@@ -1,0 +1,342 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '版本号（不带 v，必须与 package.json 一致，例如 0.4.4）'
+        required: true
+        type: string
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: 发布校验
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: 校验分支、版本号与 tag
+        id: ver
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -eu
+          if [[ "${GITHUB_REF}" != "refs/heads/main" ]]; then
+            echo "::error::发布工作流只能从 main 分支触发（当前：${GITHUB_REF}）"
+            exit 1
+          fi
+          VERSION="${REQUESTED_VERSION#v}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::版本号格式必须是 X.Y.Z（例如 0.4.4），当前输入：${REQUESTED_VERSION}"
+            exit 1
+          fi
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          if [[ "$VERSION" != "$PKG_VERSION" ]]; then
+            echo "::error::package.json 版本 ${PKG_VERSION} 与发布版本 ${VERSION} 不一致"
+            exit 1
+          fi
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/v${VERSION}" >/dev/null 2>&1; then
+            echo "::error::tag v${VERSION} 已存在；发布 tag 不允许移动或重复使用"
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+      - name: 类型检查
+        run: pnpm typecheck
+      - name: 构建渲染层与主进程
+        run: pnpm build
+      - name: 单元测试与覆盖率
+        run: pnpm test:unit:coverage
+      - name: 交互与 IPC 静态契约审计
+        run: pnpm test:contracts
+      - name: 上传校验产物
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Release-Verify-${{ github.sha }}
+          path: |
+            test-results/unit-results.json
+            test-results/unit-junit.xml
+            test-results/ipc-hits.json
+            test-results/coverage
+            test-results/contracts
+          retention-days: 14
+          if-no-files-found: warn
+          overwrite: true
+
+  build-windows:
+    name: Windows 全量测试与安装包
+    needs: verify
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: 缓存 Electron 与 electron-builder
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/AppData/Local/electron/Cache
+            ~/AppData/Local/electron-builder/Cache
+          key: electron-win-release-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: electron-win-release-
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+      - name: 类型检查
+        run: pnpm typecheck
+      - name: 构建
+        run: pnpm build
+      - name: 单元测试与覆盖率
+        run: pnpm test:unit:coverage
+      - name: 全量 E2E
+        run: pnpm test:e2e
+      - name: 运行时交互与 IPC 契约审计
+        run: pnpm test:contracts:runtime
+      - name: 打包 Windows（nsis + portable）
+        run: pnpm exec electron-builder --win nsis portable --x64 --publish never
+      - name: 生成 Windows 绿色版（完整程序目录 + data 压缩包）
+        run: node scripts/package-portable-win.mjs
+      - name: 验证绿色包便携数据目录与空种子
+        run: node scripts/verify-portable-data-dir.mjs --zip "release/Petition-${{ needs.verify.outputs.version }}-win-x64-portable.zip" --label Windows
+      - name: 上一正式版升级测试
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/upgrade-test.mjs --new-exe release/win-unpacked/Petition.exe
+      - name: 生成测试报告
+        if: always()
+        run: node scripts/generate-test-report.mjs
+      - name: 打包测试报告
+        if: always()
+        run: node scripts/package-test-report.mjs --label Windows
+      - name: 上传 Windows 安装包
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Petition-Windows-${{ needs.verify.outputs.version }}
+          path: |
+            release/*.exe
+            release/*.blockmap
+            release/*.yml
+            release/*-win-x64-portable.zip
+          retention-days: 30
+          if-no-files-found: error
+          overwrite: true
+      - name: 上传 Windows 测试报告
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Petition-Windows-Report-${{ needs.verify.outputs.version }}
+          path: release/Petition-Test-Report-${{ needs.verify.outputs.version }}-Windows.zip
+          retention-days: 30
+          if-no-files-found: warn
+          overwrite: true
+
+  build-macos:
+    name: macOS 全量测试与安装包 (arm64)
+    needs: verify
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: 缓存 Electron 与 electron-builder
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/Library/Caches/electron
+            ~/Library/Caches/electron-builder
+          key: electron-macos-release-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: electron-macos-release-
+      - name: 安装依赖
+        shell: bash
+        run: pnpm install --frozen-lockfile
+      - name: 类型检查
+        run: pnpm typecheck
+      - name: 构建
+        run: pnpm build
+      - name: 单元测试与覆盖率
+        run: pnpm test:unit:coverage
+      - name: 全量 E2E
+        run: pnpm test:e2e
+      - name: 运行时交互与 IPC 契约审计
+        run: pnpm test:contracts:runtime
+      - name: 打包 macOS（dmg arm64，未签名）
+        run: pnpm exec electron-builder --mac --arm64 --publish never
+      - name: 生成 macOS 绿色版（.app + data 压缩包）
+        run: node scripts/package-portable.mjs
+      - name: 验证绿色包便携数据目录与空种子
+        run: node scripts/verify-portable-data-dir.mjs --zip "release/Petition-${{ needs.verify.outputs.version }}-mac-arm64-portable.zip" --label macOS
+      - name: 上一正式版升级测试
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/upgrade-test.mjs --new-exe release/mac-arm64/Petition.app
+      - name: 生成测试报告
+        if: always()
+        run: node scripts/generate-test-report.mjs
+      - name: 打包测试报告
+        if: always()
+        run: node scripts/package-test-report.mjs --label macOS
+      - name: 上传 macOS 安装包
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Petition-macOS-${{ needs.verify.outputs.version }}
+          path: |
+            release/*.dmg
+            release/*.blockmap
+            release/*.yml
+            release/*-mac-arm64-portable.zip
+          retention-days: 30
+          if-no-files-found: error
+          overwrite: true
+      - name: 上传 macOS 测试报告
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Petition-macOS-Report-${{ needs.verify.outputs.version }}
+          path: release/Petition-Test-Report-${{ needs.verify.outputs.version }}-macOS.zip
+          retention-days: 30
+          if-no-files-found: warn
+          overwrite: true
+
+  publish:
+    name: 创建 tag 与 GitHub Release
+    needs: [verify, build-windows, build-macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          pattern: Petition-*
+          merge-multiple: true
+      - name: 列出产物
+        run: ls -lhR artifacts
+      - name: 校验发布产物完整
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        shell: bash
+        run: |
+          set -eu
+          expected=(
+            "Petition-Setup-${VERSION}.exe"
+            "Petition-${VERSION}-portable.exe"
+            "Petition-${VERSION}-win-x64-portable.zip"
+            "Petition-${VERSION}-arm64.dmg"
+            "Petition-${VERSION}-mac-arm64-portable.zip"
+            "Petition-Test-Report-${VERSION}-Windows.zip"
+            "Petition-Test-Report-${VERSION}-macOS.zip"
+          )
+          missing=0
+          for file in "${expected[@]}"; do
+            if [[ ! -s "artifacts/${file}" ]]; then
+              echo "::error::缺少发布产物：${file}"
+              missing=1
+            fi
+          done
+          if [[ "$missing" -ne 0 ]]; then
+            exit 1
+          fi
+          echo "发布产物校验通过（${#expected[@]} 项）"
+      - name: 生成并校验 SHA256 校验清单
+        shell: bash
+        working-directory: artifacts
+        run: |
+          set -eu
+          mapfile -t files < <(
+            find . -maxdepth 1 -type f \( \
+              -name '*.exe' -o \
+              -name '*.dmg' -o \
+              -name '*.blockmap' -o \
+              -name '*-portable.zip' -o \
+              -name 'Petition-Test-Report-*.zip' \
+            \) -printf '%f\n' | sort
+          )
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "::error::没有可生成校验清单的发布产物"
+            exit 1
+          fi
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+      - name: 确认 main 仍指向已测试提交
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -eu
+          MAIN_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$MAIN_SHA" != "$GITHUB_SHA" ]]; then
+            echo "::error::main 已更新（当前 ${MAIN_SHA}，本次测试 ${GITHUB_SHA}），请重新触发 Release 工作流"
+            exit 1
+          fi
+      - name: 再次确认 tag 不存在
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        shell: bash
+        run: |
+          set -eu
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/v${VERSION}" >/dev/null 2>&1; then
+            echo "::error::tag v${VERSION} 在构建期间被创建，终止发布"
+            exit 1
+          fi
+      - name: 创建 tag 与 GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v${{ needs.verify.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: Petition ${{ needs.verify.outputs.version }}
+          make_latest: true
+          fail_on_unmatched_files: true
+          body: |
+            Petition ${{ needs.verify.outputs.version }}（信访管理系统桌面版 · 审查调查工作平台）
+            - 本次发布由手动 `Release` 工作流在全部测试与打包通过后创建 tag 和 Release
+            - 种子数据仅保留管理员账号和预设字典，不含线索、信访、附件、操作日志等测试数据
+            - Windows 安装版：`Petition-Setup-*.exe`
+            - Windows 绿色目录版（推荐）：`*-win-x64-portable.zip`，解压后运行 `Petition.exe`，启动更快，数据在同级 `data/`
+            - Windows 单文件免安装版：`*-portable.exe`，每次启动会自解压到临时目录，速度较慢
+            - macOS：dmg + 绿色版 zip（arm64，未签名；绿色版解压后连 data 一起用）
+            - 自动化测试报告：`Petition-Test-Report-${{ needs.verify.outputs.version }}-Windows.zip`、`Petition-Test-Report-${{ needs.verify.outputs.version }}-macOS.zip`（含单元测试覆盖率、全量 E2E、交互/IPC 契约审计、上一正式版升级测试）
+            - 产物校验：`SHA256SUMS.txt`（下载后可执行 `sha256sum -c SHA256SUMS.txt` 校验全部安装包与报告）
+            - 发布门禁：Windows 与 macOS 全量测试、运行时契约审计、绿色包便携目录验证、上一正式版升级测试全部通过后才创建此 Release
+          files: |
+            artifacts/*.exe
+            artifacts/*.dmg
+            artifacts/*.blockmap
+            artifacts/*-win-x64-portable.zip
+            artifacts/*-mac-arm64-portable.zip
+            artifacts/Petition-Test-Report-*.zip
+            artifacts/SHA256SUMS.txt

@@ -1,6 +1,7 @@
 {
   "name": "petition",
   "version": "0.4.3",
+  "packageManager": "pnpm@11.15.1",
   "description": "信访管理系统桌面版（审查调查工作平台）— Electron + Vue3 + Element Plus + SQLite",
   "main": "./out/main/index.js",
   "author": "lbxq",
@@ -52,11 +53,5 @@
     "vue": "^3.5.45",
     "vue-router": "^5.5.0",
     "vue-tsc": "^3.3.14"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "electron",
-      "esbuild"
-    ]
   }
 }

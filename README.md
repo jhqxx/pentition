@@ -112,7 +112,7 @@
 | 数据 | `node:sqlite`（默认）/ better-sqlite3（回退） | 驱动层 `src/main/sqlite-driver.ts` 统一接口 |
 | 表格 | xlsx-js-style | Excel 导入 / 导出 |
 | 打包 | electron-builder 26 | mac → dmg(arm64)；win → nsis + portable(x64) |
-| CI | GitLab Runner 19.5（docker executor） | 镜像 `pbuild:wine32`，wine 交叉编译 Windows 包 |
+| CI | GitHub Actions（ubuntu / windows / macos） | pnpm 11.15.1；全量测试、绿色包验证、升级测试与发布门禁 |
 
 ---
 
@@ -145,7 +145,7 @@ pnpm dist:win       # 构建 + nsis + portable + 绿色版 zip
 
 macOS 绿色版 `release/Petition-<版本>-mac-arm64-portable.zip` 解压后是 `Petition.app` + `data/`（默认 settings，首次启动生成数据库），整个文件夹拷走即可换机器，不写 `~/Library`。Windows 绿色版 `release/Petition-<版本>-win-x64-portable.zip` 解压后是完整的程序目录（`Petition.exe`、运行库等）+ `data/`，直接运行 `Petition.exe` 即可；它不再使用每次启动都解压到 `%TEMP%` 的单文件壳，启动更快。CI 的 macOS / Windows 作业都会生成并随 Release 一起上传。
 
-Windows 与 macOS 安装包由 **GitHub Actions** 在推送 `v*` tag 时自动构建、全量测试并发布到 [Releases](https://github.com/jhqxx/petition/releases)；只有全量测试、运行时契约审计与上一正式版升级测试全部通过才会生成 Release。
+Windows 与 macOS 安装包由 **GitHub Actions** 的 `Release` 工作流构建、全量测试并发布到 [Releases](https://github.com/jhqxx/petition/releases)。发布时先在 `main` 上升级版本并等待 CI 通过，再手动运行 `Release` 工作流；只有双平台全量测试、打包、便携目录验证与上一正式版升级测试全部通过，工作流才会创建 `vX.Y.Z` tag 和 GitHub Release。发布 tag 受规则集保护，创建后禁止移动或删除。
 
 | 产物 | 用途 |
 | --- | --- |
@@ -206,43 +206,54 @@ docs/           设计文档、选型评估、界面截图
 
 | 分支 / 引用 | 用途 | 流水线行为 |
 | --- | --- | --- |
-| `dev` | 日常开发集成分支 | 类型检查、构建、单测覆盖率、静态契约审计；Windows 冒烟 E2E |
+| `dev` | 日常开发集成分支 | Linux：类型检查、构建、单测覆盖率、静态契约审计；Windows：全量 E2E + 运行时契约审计 |
 | `main` | 稳定分支，发布来源 | 同上 |
 | Pull Request | 合并前校验 | 同上 |
-| **tag `vX.Y.Z`** | **唯一的发布入口** | verify → Windows / macOS 全量测试、打包、升级测试 → GitHub Release |
+| 夜间定时 / 手动 CI | 持续回归（北京时间 02:00） | Linux 校验 + Windows 与 macOS 全量 E2E |
+| **手动 `Release` 工作流** | **唯一的发布入口** | 校验 `main`/版本/tag → Windows、macOS 全量测试、打包、升级测试 → 创建 tag 与 GitHub Release |
 
 **发布一个新版本的完整步骤**：
 
 ```bash
-# 1. 在 dev 上开发、提交、推送（只跑单测、静态契约与冒烟 E2E）
+# 1. 在 dev 上开发、提交、推送（PR 会跑 Windows 全量 E2E）
 git checkout dev
 git add -A && git commit -m "feat: ..." && git push origin dev
 
 # 2. 合并到 main
-git checkout main && git merge --no-ff dev && git push origin main
+git checkout main && git merge --no-ff dev
 
-# 3. 改版本号（必须与 tag 一致，流水线会校验）
+# 3. 升级版本并推送 main，等待 CI 全部通过
 #    package.json 里 "version": "x.y.z"
-#    并在本地执行 pnpm test:all
+git add package.json && git commit -m "chore(release): x.y.z" && git push origin main
 
-# 4. 打 tag 并推送 —— 这一步才会真正构建并发布
-git tag -a vX.Y.Z -m "Petition X.Y.Z"
-git push origin vX.Y.Z
+# 4. 手动触发 Release 工作流（也可在 GitHub Actions 页面运行）
+gh workflow run release.yml -f version=x.y.z
 ```
 
-tag 推送后，GitHub Actions 会自动：① 校验 tag 与 `package.json` 版本一致（不一致直接失败）；② Windows 与 macOS 各自跑单元测试覆盖率、全量 E2E、运行时交互/IPC 契约审计；③ 打包安装版、单文件版与绿色目录版；④ 解压绿色包验证数据确实落在解压目录的 `data/` 且业务表为空；⑤ 下载上一正式版并在同一数据目录上跑升级测试；⑥ 生成测试报告；⑦ 全部通过后创建 GitHub Release，并附加安装包与测试报告 zip。
+`Release` 工作流会：① 校验工作流必须从 `main` 触发、版本号与 `package.json` 一致、目标 tag 尚未存在；② Windows 与 macOS 各自跑单元测试覆盖率、全量 E2E、运行时交互/IPC 契约审计；③ 打包安装版、单文件版与绿色目录版；④ 解压绿色包验证数据确实落在解压目录的 `data/` 且业务表为空；⑤ 下载上一正式版并在同一数据目录上跑升级测试；⑥ 生成测试报告、校验预期产物完整并生成 `SHA256SUMS.txt`；⑦ 确认 `main` 仍指向本次已测试提交后，才创建 `vX.Y.Z` tag 和 GitHub Release。
 
-> 日常提交、合并到 main 都**不会**产生新包；只有打 tag 才会。
+> 日常提交、合并到 main 都**不会**产生新包；只有手动运行 `Release` 工作流并全部通过才会创建 tag 和 Release。发布 tag 由仓库规则集保护，禁止强制移动和删除。
 
-### 流水线作业（`.github/workflows/ci.yml`）
+### 流水线作业
 
-| 作业 | 阶段 | 触发条件 | 做什么 |
-| --- | --- | --- | --- |
-| `verify` | 校验 | 所有流水线 | 类型检查、构建、单测覆盖率、静态契约审计、版本自检 |
-| `smoke-e2e` | 冒烟 | PR / 分支 / 手动 | Windows 冒烟 E2E（登录、导航、首页） |
-| `build-windows` | 构建 + 全量测试 | **仅 tag** | 单测覆盖率 → 全量 E2E → 运行时契约审计 → 打包 → 绿色包便携目录验证 → 上一正式版升级测试 → 报告 |
-| `build-macos` | 构建 + 全量测试 | **仅 tag** | 同上（dmg + 绿色版 zip） |
-| `release` | 发布 | **仅 tag** | 依赖前序作业全部成功；创建 GitHub Release，附加安装包与测试报告 zip |
+`.github/workflows/ci.yml`：
+
+| 作业 | 触发条件 | 做什么 |
+| --- | --- | --- |
+| `verify` | 所有 CI 触发 | 类型检查、构建、单测覆盖率、静态契约审计 |
+| `windows-full-e2e` | PR / 分支推送 / 夜间 / 手动 | Windows 全量 E2E + 运行时契约审计 |
+| `macos-full-e2e` | 夜间 / 手动 | macOS 全量 E2E + 运行时契约审计 |
+
+`.github/workflows/release.yml`（手动 `workflow_dispatch`，只允许 `main`）：
+
+| 作业 | 做什么 |
+| --- | --- |
+| `verify` | 校验分支、版本号与 tag 不存在；类型检查、构建、单测覆盖率、静态契约审计 |
+| `build-windows` | 全量测试 → 打包 → 绿色包便携目录验证 → 上一正式版升级测试 → 测试报告 |
+| `build-macos` | 同上（dmg + 绿色版 zip） |
+| `publish` | 校验产物存在且非空、生成 `SHA256SUMS.txt`、确认 `main` 未推进后，创建 tag 与 GitHub Release |
+
+> 流水线使用 `packageManager` 固定 pnpm 11.15.1，Actions 使用 Node 24 兼容版本；顶层权限只读，仅 `publish` 作业拥有 `contents: write`；Electron / electron-builder 缓存复用，测试产物保留 14 天、发布产物保留 30 天；`upload-artifact` / `download-artifact` 在传递阶段校验 artifact digest，重复运行会覆盖同名产物。
 
 详细测试分层、覆盖率阈值、升级测试与新增功能补测规范见 [自动化测试与发布门禁](docs/自动化测试与发布门禁.md)。
 
