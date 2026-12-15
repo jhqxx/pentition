@@ -204,10 +204,12 @@ function extractZip(zip, destination) {
   fs.mkdirSync(destination, { recursive: true })
   if (process.platform === 'win32') {
     const quote = (value) => `'${String(value).replace(/'/g, "''")}'`
+    const tar = spawnSync('tar', ['-xf', zip, '-C', destination], { stdio: 'inherit' })
+    if (tar.status === 0) return
     run('powershell', [
       '-NoProfile',
       '-Command',
-      `Expand-Archive -LiteralPath ${quote(zip)} -DestinationPath ${quote(destination)} -Force`,
+      `Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory(${quote(zip)}, ${quote(destination)})`,
     ])
     return
   }

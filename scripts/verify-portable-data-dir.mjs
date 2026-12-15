@@ -77,10 +77,12 @@ function defaultZip() {
 function extractZip(zip, destination) {
   fs.mkdirSync(destination, { recursive: true })
   if (process.platform === 'win32') {
+    const tar = spawnSync('tar', ['-xf', zip, '-C', destination], { stdio: 'inherit' })
+    if (tar.status === 0) return
     run('powershell', [
       '-NoProfile',
       '-Command',
-      `Expand-Archive -LiteralPath ${quotePowerShell(zip)} -DestinationPath ${quotePowerShell(destination)} -Force`,
+      `Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory(${quotePowerShell(zip)}, ${quotePowerShell(destination)})`,
     ])
     return
   }
