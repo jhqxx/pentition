@@ -7,8 +7,8 @@
 | 应用名（productName） | `Petition` |
 | 包名（package name） | `petition` |
 | 应用标识（appId） | `com.lbxq.petitiondesktop` |
-| 代码仓库 | <http://10.175.2.11:8082/lbxq/pentition> |
-| 包仓库 / Releases | <http://10.175.2.11:8082/lbxq/pentition/-/packages> · <http://10.175.2.11:8082/lbxq/pentition/-/releases> |
+| 代码仓库 | <https://github.com/jhqxx/petition> |
+| Releases | <https://github.com/jhqxx/petition/releases> |
 | 默认账号 | `admin / admin123` |
 
 > 目录：[界面](#一界面) · [功能](#二功能) · [技术栈](#三技术栈) · [快速开始](#四快速开始) · [打包发布](#五打包与发布) · [数据](#六数据与存储) · [目录](#七目录结构) · [分支与 CI](#八分支模型与持续集成) · [与原项目差异](#九与原-wpf-项目的差异) · [FAQ](#十常见问题)
@@ -138,14 +138,14 @@ pnpm start       # 预览构建产物（electron-vite preview）
 pnpm build:mac      # macOS 本机出 dmg（arm64，未签名）
 pnpm portable:mac   # 在已打包的 .app 基础上，出「app + data」绿色版 zip
 pnpm dist:mac       # 构建 + 出 dmg + 绿色版 zip
-pnpm build:win      # 在 Windows 机器上出 nsis + portable（CI 里由 wine 交叉编译）
+pnpm build:win      # 在 Windows 机器上出 nsis + portable（CI 使用 windows-latest 原生构建）
 pnpm portable:win   # 在已打包的 win-unpacked 基础上，出「完整程序目录 + data」绿色版 zip（需在 Windows/CI 执行）
 pnpm dist:win       # 构建 + nsis + portable + 绿色版 zip
 ```
 
 macOS 绿色版 `release/Petition-<版本>-mac-arm64-portable.zip` 解压后是 `Petition.app` + `data/`（默认 settings，首次启动生成数据库），整个文件夹拷走即可换机器，不写 `~/Library`。Windows 绿色版 `release/Petition-<版本>-win-x64-portable.zip` 解压后是完整的程序目录（`Petition.exe`、运行库等）+ `data/`，直接运行 `Petition.exe` 即可；它不再使用每次启动都解压到 `%TEMP%` 的单文件壳，启动更快。CI 的 macOS / Windows 作业都会生成并随 Release 一起上传。
 
-Windows 安装包由内网 **GitLab Runner** 构建后自动发布到 [GitLab 包仓库](http://10.175.2.11:8082/lbxq/pentition/-/packages) 与 [Releases](http://10.175.2.11:8082/lbxq/pentition/-/releases)；macOS 的 dmg 在 mac 本机构建。
+Windows 与 macOS 安装包由 **GitHub Actions** 在推送 `v*` tag 时自动构建、全量测试并发布到 [Releases](https://github.com/jhqxx/petition/releases)；只有全量测试、运行时契约审计与上一正式版升级测试全部通过才会生成 Release。
 
 | 产物 | 用途 |
 | --- | --- |
@@ -206,46 +206,45 @@ docs/           设计文档、选型评估、界面截图
 
 | 分支 / 引用 | 用途 | 流水线行为 |
 | --- | --- | --- |
-| `dev` | 日常开发集成分支 | 只跑版本自检（`verify-version`），不构建、不发布 |
-| `master` | 稳定分支，发布来源 | 同上，只跑版本自检 |
-| Merge Request | 合并前校验 | 只跑版本自检 |
-| **tag `vX.Y.Z`** | **唯一的发布入口** | verify → build → upload → release 全量执行 |
+| `dev` | 日常开发集成分支 | 类型检查、构建、单测覆盖率、静态契约审计；Windows 冒烟 E2E |
+| `main` | 稳定分支，发布来源 | 同上 |
+| Pull Request | 合并前校验 | 同上 |
+| **tag `vX.Y.Z`** | **唯一的发布入口** | verify → Windows / macOS 全量测试、打包、升级测试 → GitHub Release |
 
 **发布一个新版本的完整步骤**：
 
 ```bash
-# 1. 在 dev 上开发、提交、推送（不会触发构建）
+# 1. 在 dev 上开发、提交、推送（只跑单测、静态契约与冒烟 E2E）
 git checkout dev
 git add -A && git commit -m "feat: ..." && git push origin dev
 
-# 2. 合并到 master
-git checkout master && git merge --no-ff dev && git push origin master
+# 2. 合并到 main
+git checkout main && git merge --no-ff dev && git push origin main
 
 # 3. 改版本号（必须与 tag 一致，流水线会校验）
 #    package.json 里 "version": "x.y.z"
+#    并在本地执行 pnpm test:all
 
 # 4. 打 tag 并推送 —— 这一步才会真正构建并发布
 git tag -a vX.Y.Z -m "Petition X.Y.Z"
 git push origin vX.Y.Z
 ```
 
-tag 推送后，GitLab Runner 会自动：① 校验 tag 与 `package.json` 版本一致（不一致直接失败）；② 用 `pbuild:wine32` 镜像跑 `pnpm build` + `electron-builder --win nsis portable --x64`；③ 上传到 GitLab 通用包仓库；④ 创建 GitLab Release 并把两个 exe 挂成资产链接。
+tag 推送后，GitHub Actions 会自动：① 校验 tag 与 `package.json` 版本一致（不一致直接失败）；② Windows 与 macOS 各自跑单元测试覆盖率、全量 E2E、运行时交互/IPC 契约审计；③ 打包安装版、单文件版与绿色目录版；④ 解压绿色包验证数据确实落在解压目录的 `data/` 且业务表为空；⑤ 下载上一正式版并在同一数据目录上跑升级测试；⑥ 生成测试报告；⑦ 全部通过后创建 GitHub Release，并附加安装包与测试报告 zip。
 
-> 日常提交、合并到 master 都**不会**产生新包；只有打 tag 才会。
+> 日常提交、合并到 main 都**不会**产生新包；只有打 tag 才会。
 
-### 流水线作业（`.gitlab-ci.yml`）
-
-Runner `#2 lab-docker-runner`（docker executor、host 网络、镜像 `pbuild:wine32`），宿主缓存 `/srv/build/cache/{electron,electron-builder,pnpm}` 映射进容器，重复构建命中缓存。
+### 流水线作业（`.github/workflows/ci.yml`）
 
 | 作业 | 阶段 | 触发条件 | 做什么 |
 | --- | --- | --- | --- |
-| `verify-version` | verify | 所有流水线 | 读 `package.json` 版本；tag 流水线额外校验 tag 与版本一致 |
-| `build-windows` | build | **仅 tag**（Web 可手动试跑） | `pnpm install --frozen-lockfile` → `pnpm build` → `electron-builder --win nsis portable --x64` |
-| `upload-package` | package | **仅 tag** | `curl --upload-file` 上传 exe 到通用包仓库 |
-| `release` | release | **仅 tag** | 建 Release，挂 `Setup` 与 `portable` 两个资产链接 |
-| `api-smoke` | api-test | master / dev 手动 | Apifox CLI 冒烟；未配 `APIFOX_SUITE_ID` 时只校验 CLI 版本，失败不阻断 |
+| `verify` | 校验 | 所有流水线 | 类型检查、构建、单测覆盖率、静态契约审计、版本自检 |
+| `smoke-e2e` | 冒烟 | PR / 分支 / 手动 | Windows 冒烟 E2E（登录、导航、首页） |
+| `build-windows` | 构建 + 全量测试 | **仅 tag** | 单测覆盖率 → 全量 E2E → 运行时契约审计 → 打包 → 绿色包便携目录验证 → 上一正式版升级测试 → 报告 |
+| `build-macos` | 构建 + 全量测试 | **仅 tag** | 同上（dmg + 绿色版 zip） |
+| `release` | 发布 | **仅 tag** | 依赖前序作业全部成功；创建 GitHub Release，附加安装包与测试报告 zip |
 
-依赖与二进制（npm、Electron、electron-builder binaries）全部走 `registry.npmmirror.com` 直连，流水线内不配置任何代理。macOS 的 dmg 不在流水线里（Windows 镜像打不了 mac 包），仍在 mac 本机 `pnpm build:mac`。
+详细测试分层、覆盖率阈值、升级测试与新增功能补测规范见 [自动化测试与发布门禁](docs/自动化测试与发布门禁.md)。
 
 ---
 

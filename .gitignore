@@ -15,3 +15,8 @@ data/
 # 示例库的临时文件不入库
 resources/seed/*.db-wal
 resources/seed/*.db-shm
+
+# 自动化测试产物
+test-results/
+playwright-report/
+coverage/

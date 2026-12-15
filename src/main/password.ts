@@ -23,10 +23,22 @@ export function verifyPassword(plain: string, stored: string | null): VerifyResu
     return { ok: stored === plain, legacy: true }
   }
   const [, saltHex, hashHex] = stored.split('$')
-  if (!saltHex || !hashHex) return { ok: false, legacy: false }
+  if (
+    !saltHex ||
+    !hashHex ||
+    saltHex.length % 2 !== 0 ||
+    hashHex.length % 2 !== 0 ||
+    !/^[0-9a-f]+$/i.test(saltHex) ||
+    !/^[0-9a-f]+$/i.test(hashHex)
+  ) {
+    return { ok: false, legacy: false }
+  }
   const expected = Buffer.from(hashHex, 'hex')
   const actual = scryptSync(plain, Buffer.from(saltHex, 'hex'), expected.length)
-  return { ok: actual.length === expected.length && timingSafeEqual(actual, expected), legacy: false }
+  return {
+    ok: expected.length > 0 && actual.length === expected.length && timingSafeEqual(actual, expected),
+    legacy: false,
+  }
 }
 
 export function isHashed(stored: string | null): boolean {

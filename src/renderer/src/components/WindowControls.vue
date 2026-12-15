@@ -1,11 +1,11 @@
 <template>
   <div class="wc-group">
-    <button class="wc" aria-label="最小化" title="最小化" @click="minimize">
+    <button class="wc" data-testid="window-minimize" aria-label="最小化" title="最小化" @click="minimize">
       <svg width="10" height="10" viewBox="0 0 10 10">
         <path d="M1 5h8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
       </svg>
     </button>
-    <button class="wc" aria-label="最大化" title="最大化" @click="toggleMaximize">
+    <button class="wc" data-testid="window-maximize" aria-label="最大化" title="最大化" @click="toggleMaximize">
       <svg width="10" height="10" viewBox="0 0 10 10">
         <rect
           x="1.4"
@@ -19,7 +19,7 @@
         />
       </svg>
     </button>
-    <button class="wc close" aria-label="关闭" title="关闭" @click="close">
+    <button class="wc close" data-testid="window-close" aria-label="关闭" title="关闭" @click="close">
       <svg width="10" height="10" viewBox="0 0 10 10">
         <path
           d="M1.7 1.7l6.6 6.6M8.3 1.7l-6.6 6.6"

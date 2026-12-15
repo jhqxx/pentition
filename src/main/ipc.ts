@@ -1,4 +1,9 @@
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import {
+  app,
+  ipcMain as electronIpcMain,
+  type BrowserWindow,
+  type IpcMainInvokeEvent,
+} from 'electron'
 import fs from 'node:fs'
 import { COMPLAINT_COLUMNS, EXPORT_COLUMN_GROUPS } from './exportColumns'
 import {
@@ -13,6 +18,7 @@ import { copyDatabase, defaults, readSettings, resolveIoDir, safeFileName, stamp
 import { createBackup, restoreBackup } from './backup'
 import { clearLogin, readLogin, saveLogin } from './credentials'
 import { LOGIN_MIN, LOGIN_SIZE, WORK_MIN, WORK_SIZE, resizeTo } from './windowSizes'
+import { nativeBridge } from './native-bridge'
 import type { StatsRange } from '../shared/stats'
 import os from 'node:os'
 import path from 'node:path'
@@ -75,6 +81,30 @@ import {
 } from './db'
 
 let currentUser: SessionUser | null = null
+
+function recordMainEvent(kind: 'ipc' | 'event', name: string): void {
+  if (process.env['PETITION_E2E'] !== '1') return
+  const scope = globalThis as unknown as {
+    __PETITION_IPC_HITS__?: string[]
+    __PETITION_EVENT_HITS__?: string[]
+  }
+  const key = kind === 'ipc' ? '__PETITION_IPC_HITS__' : '__PETITION_EVENT_HITS__'
+  const list = (scope[key] ??= [])
+  if (!list.includes(name)) list.push(name)
+  nativeBridge.recordTestEvent(kind === 'ipc' ? 'ipc' : 'event', { name })
+}
+
+const ipcMain = {
+  handle(
+    channel: string,
+    listener: (event: IpcMainInvokeEvent, ...args: any[]) => unknown,
+  ): void {
+    electronIpcMain.handle(channel, async (event, ...args) => {
+      recordMainEvent('ipc', channel)
+      return listener(event, ...args)
+    })
+  },
+}
 
 function requireUser(): SessionUser {
   if (!currentUser) throw new Error('请先登录')
@@ -146,18 +176,23 @@ function userTag(user: SessionUser): string {
 }
 
 export function logoutCurrentUser(): void {
-  if (currentUser) {
-    addLog({
-      userName: currentUser.username,
-      userRealName: currentUser.realName,
-      userRole: currentUser.role,
-      operationType: '退出',
-      operationModule: '系统登录',
-      operationContent: `${userTag(currentUser)} 退出系统`,
-      ipAddress: localIp(),
-    })
-  }
+  const user = currentUser
   currentUser = null
+  if (user) {
+    try {
+      addLog({
+        userName: user.username,
+        userRealName: user.realName,
+        userRole: user.role,
+        operationType: '退出',
+        operationModule: '系统登录',
+        operationContent: `${userTag(user)} 退出系统`,
+        ipAddress: localIp(),
+      })
+    } catch (error) {
+      console.error('[auth] 记录退出日志失败：', error)
+    }
+  }
 }
 
 export function registerIpc(getWindow: () => BrowserWindow | null): void {
@@ -618,6 +653,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
           newValue: input.itemValue.trim(),
           synced: result.synced,
         })
+        recordMainEvent('event', 'dict:changed')
         return ok(result)
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
@@ -641,9 +677,9 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
   ipcMain.handle('attachment:pick', async () => {
     requireUser()
     const win = getWindow()
-    const result = win
-      ? await dialog.showOpenDialog(win, { properties: ['openFile', 'multiSelections'] })
-      : await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'] })
+    const result = await nativeBridge.showOpenDialog(win, {
+      properties: ['openFile', 'multiSelections'],
+    })
     if (result.canceled) return ok([])
     return ok(result.filePaths)
   })
@@ -712,7 +748,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     if (!rows.length) return fail('没有可下载的附件')
     const win = getWindow()
     const options: Electron.OpenDialogOptions = { properties: ['openDirectory', 'createDirectory'] }
-    const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+    const result = await nativeBridge.showOpenDialog(win, options)
     if (result.canceled || !result.filePaths[0]) return ok(0)
     const dir = result.filePaths[0]
     let count = 0
@@ -735,7 +771,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     const row = getAttachment(id)
     const absolute = row ? resolveStoredPath(row.FilePath) : ''
     if (!row || !fs.existsSync(absolute)) return fail('文件不存在')
-    await shell.openPath(absolute)
+    await nativeBridge.openPath(absolute)
     return ok(true)
   })
 
@@ -922,9 +958,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     const override = process.env.MALL_TEST_HOOKS === '1' ? process.env.MALL_IMPORT_FILE : undefined
     const picked = override
       ? { canceled: false, filePaths: [override] }
-      : win
-        ? await dialog.showOpenDialog(win, options)
-        : await dialog.showOpenDialog(options)
+      : await nativeBridge.showOpenDialog(win, options)
     if (picked.canceled || !picked.filePaths.length) {
       return ok({ imported: 0, skipped: 0, failed: 0, canceled: true, errors: [] as string[] })
     }
@@ -990,15 +1024,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
   })
 
   function openPreview(title: string, html: string): void {
-    const win = new BrowserWindow({
-      width: 960,
-      height: 1040,
-      title,
-      backgroundColor: '#f2f6fb',
-      autoHideMenuBar: true,
-      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
-    })
-    void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
+    nativeBridge.openPrintPreview(title, html)
   }
 
   ipcMain.handle('print:complaint', (_e, code: string) => {
@@ -1156,9 +1182,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
         buttonLabel: '保存到此文件夹',
         properties: ['openDirectory', 'createDirectory'] as Array<'openDirectory' | 'createDirectory'>,
       }
-      const picked = win
-        ? await dialog.showOpenDialog(win, options)
-        : await dialog.showOpenDialog(options)
+      const picked = await nativeBridge.showOpenDialog(win, options)
       if (picked.canceled || !picked.filePaths[0]) return { ok: false, canceled: true }
       const result = createBackup(picked.filePaths[0])
       return { ok: true, data: result }
@@ -1171,10 +1195,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     try {
       if (process.env.MALL_TEST_HOOKS === '1' && process.env.MALL_TEST_RESTORE_DIR) {
         const result = restoreBackup(process.env.MALL_TEST_RESTORE_DIR)
-        setTimeout(() => {
-          app.relaunch()
-          app.exit(0)
-        }, 500)
+        nativeBridge.relaunchAndExit(500)
         return { ok: true, data: result }
       }
       const win = getWindow()
@@ -1183,15 +1204,10 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
         buttonLabel: '从此备份恢复',
         properties: ['openDirectory'] as Array<'openDirectory'>,
       }
-      const picked = win
-        ? await dialog.showOpenDialog(win, options)
-        : await dialog.showOpenDialog(options)
+      const picked = await nativeBridge.showOpenDialog(win, options)
       if (picked.canceled || !picked.filePaths[0]) return { ok: false, canceled: true }
       const result = restoreBackup(picked.filePaths[0])
-      setTimeout(() => {
-        app.relaunch()
-        app.exit(0)
-      }, 500)
+      nativeBridge.relaunchAndExit(500)
       return { ok: true, data: result }
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : String(err) }
@@ -1212,7 +1228,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
       import: '选择导入文件目录',
       export: '选择导出文件目录',
     }
-    const result = await dialog.showOpenDialog({
+    const result = await nativeBridge.showOpenDialog(getWindow(), {
       title: titles[kind],
       properties: ['openDirectory', 'createDirectory'],
     })
@@ -1291,7 +1307,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     try {
       const paths = getPaths()
       if (target === 'db') {
-        shell.showItemInFolder(paths.dbFile)
+        nativeBridge.showItemInFolder(paths.dbFile)
         return ok(true)
       }
       const dir =
@@ -1303,7 +1319,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
               ? resolveIoDir('export')
               : paths.attachmentsDir
       fs.mkdirSync(dir, { recursive: true })
-      const error = await shell.openPath(dir)
+      const error = await nativeBridge.openPath(dir)
       return error ? fail(error) : ok(true)
     } catch (error) {
       return fail(error instanceof Error ? error.message : String(error))

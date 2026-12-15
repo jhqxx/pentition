@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, nativeTheme, shell } from 'electron'
+import { app, BrowserWindow, nativeTheme } from 'electron'
 import path from 'node:path'
 import fs from 'node:fs'
 import { initDb, syncTimelinessNow } from './db'
@@ -7,6 +7,7 @@ import { LOGIN_MIN, LOGIN_SIZE } from './windowSizes'
 
 import { canWriteDir, migrateLegacyData, portableDataDir } from './portable'
 import { installLogging, logPath } from './logger'
+import { nativeBridge } from './native-bridge'
 
 // 数据目录跟着程序走：<程序目录>/data。整个目录复制到 U 盘/另一台机器即可继续用。
 // MALL_USER_DATA 仅用于自动化冒烟测试时临时指定数据目录。
@@ -62,7 +63,7 @@ if (!envUserData && !fs.existsSync(path.join(dataDir, 'petition.db'))) {
 process.on('uncaughtException', (error) => {
   console.error('[fatal] 未捕获异常：', error)
   try {
-    dialog.showErrorBox('程序出错', `${String(error?.message ?? error)}\n\n日志：${logPath()}`)
+    nativeBridge.showErrorBox('程序出错', `${String(error?.message ?? error)}\n\n日志：${logPath()}`)
   } catch {
     /* 放弃弹窗 */
   }
@@ -124,7 +125,7 @@ function createWindow(): void {
   })
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('http')) shell.openExternal(url)
+    if (url.startsWith('http')) void nativeBridge.openExternal(url)
     return { action: 'deny' }
   })
 
@@ -140,7 +141,7 @@ async function promptClose(): Promise<void> {
   if (!mainWindow || closePromptOpen) return
   closePromptOpen = true
   try {
-    const { response } = await dialog.showMessageBox(mainWindow, {
+    const { response } = await nativeBridge.showMessageBox(mainWindow, {
       type: 'question',
       title: '关闭窗口',
       message: '要退出登录，还是最小化到后台？',
@@ -170,7 +171,7 @@ app.whenReady().then(() => {
   } catch (error) {
     console.error('[db] 初始化失败：', error)
     const detail = `${String((error as Error)?.message ?? error)}\n\n数据目录：${dataDir}\n日志：${logPath()}`
-    dialog.showErrorBox('数据库初始化失败', detail)
+    nativeBridge.showErrorBox('数据库初始化失败', detail)
     app.quit()
     return
   }

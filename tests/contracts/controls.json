@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "match": "window-*",
+      "tests": ["tests/e2e/layout.spec.ts"]
+    },
+    {
+      "match": "login-*",
+      "tests": ["tests/e2e/layout.spec.ts"]
+    },
+    {
+      "match": "layout-*",
+      "tests": ["tests/e2e/layout.spec.ts"]
+    },
+    {
+      "match": "nav-*",
+      "tests": ["tests/e2e/layout.spec.ts"]
+    },
+    {
+      "match": "home-*",
+      "tests": ["tests/e2e/home.spec.ts"]
+    },
+    {
+      "match": "form-*",
+      "tests": ["tests/e2e/form.spec.ts"]
+    },
+    {
+      "match": "complaints-*",
+      "tests": ["tests/e2e/complaints.spec.ts"]
+    },
+    {
+      "match": "row-*",
+      "tests": ["tests/e2e/complaints.spec.ts"]
+    },
+    {
+      "match": "detail-*",
+      "tests": ["tests/e2e/complaints.spec.ts"]
+    },
+    {
+      "match": "handle-*",
+      "tests": ["tests/e2e/complaints.spec.ts"]
+    },
+    {
+      "match": "linked-*",
+      "tests": ["tests/e2e/complaints.spec.ts"]
+    },
+    {
+      "match": "header-menu-*",
+      "tests": ["tests/e2e/complaints.spec.ts"]
+    },
+    {
+      "match": "export-*",
+      "tests": ["tests/e2e/complaints.spec.ts"]
+    },
+    {
+      "match": "assign-*",
+      "tests": ["tests/e2e/complaints.spec.ts"]
+    },
+    {
+      "match": "convert-row-*",
+      "tests": ["tests/e2e/complaints.spec.ts"]
+    },
+    {
+      "match": "dict-*",
+      "tests": ["tests/e2e/dict.spec.ts"]
+    },
+    {
+      "match": "users-*",
+      "tests": ["tests/e2e/users.spec.ts"]
+    },
+    {
+      "match": "logs-*",
+      "tests": ["tests/e2e/logs.spec.ts"]
+    },
+    {
+      "match": "settings-*",
+      "tests": ["tests/e2e/settings.spec.ts"]
+    },
+    {
+      "match": "print-preview-*",
+      "tests": ["tests/e2e/print.spec.ts"]
+    }
+  ]
+}

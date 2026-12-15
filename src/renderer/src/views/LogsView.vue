@@ -2,14 +2,15 @@
   <div class="page">
     <section class="block">
       <div class="toolbar">
-        <el-select v-model="filter.module" placeholder="操作模块" clearable class="w-40" @change="reload">
+        <el-select v-model="filter.module" data-testid="logs-filter-module" placeholder="操作模块" clearable class="w-40" @change="reload">
           <el-option v-for="item in facets.modules" :key="item" :label="item" :value="item" />
         </el-select>
-        <el-select v-model="filter.type" placeholder="操作类型" clearable class="w-36" @change="reload">
+        <el-select v-model="filter.type" data-testid="logs-filter-type" placeholder="操作类型" clearable class="w-36" @change="reload">
           <el-option v-for="item in facets.types" :key="item" :label="item" :value="item" />
         </el-select>
         <el-date-picker
           v-model="range"
+          data-testid="logs-filter-date"
           type="daterange"
           value-format="YYYY-MM-DD"
           start-placeholder="开始日期"
@@ -19,12 +20,12 @@
           style="width: 14rem; flex: 0 0 14rem"
           @change="reload"
         />
-        <el-input v-model="filter.user" placeholder="操作人" clearable class="w-36" @keyup.enter="reload" />
-        <el-input v-model="filter.keyword" placeholder="内容 / 对象" clearable class="w-52" @keyup.enter="reload" />
+        <el-input v-model="filter.user" data-testid="logs-filter-user" placeholder="操作人" clearable class="w-36" @keyup.enter="reload" />
+        <el-input v-model="filter.keyword" data-testid="logs-filter-keyword" placeholder="内容 / 对象" clearable class="w-52" @keyup.enter="reload" />
         <span class="filter-actions">
-          <el-button :icon="Download" @click="exportLogs">导出 Excel</el-button>
-          <el-button type="primary" :icon="Search" @click="reload">查询</el-button>
-          <el-button :icon="Refresh" @click="reset">重置</el-button>
+          <el-button data-testid="logs-export" :icon="Download" @click="exportLogs">导出 Excel</el-button>
+          <el-button data-testid="logs-search" type="primary" :icon="Search" @click="reload">查询</el-button>
+          <el-button data-testid="logs-reset" :icon="Refresh" @click="reset">重置</el-button>
         </span>
       </div>
 
@@ -47,7 +48,7 @@
         <template #empty>
           <div class="tbl-empty">
             <p>{{ hasLogFilter ? '没有符合条件的日志' : '暂无操作日志' }}</p>
-            <el-button v-if="hasLogFilter" link type="primary" @click="reset">清空筛选条件</el-button>
+            <el-button v-if="hasLogFilter" data-testid="logs-empty-reset" link type="primary" @click="reset">清空筛选条件</el-button>
           </div>
         </template>
       </el-table>

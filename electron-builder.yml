@@ -10,7 +10,7 @@ files:
   - package.json
 asarUnpack:
   - '**/*.node'
-# 随包发布的示例库：全新安装时复制到 <程序目录>/data/petition.db，打开即有测试数据
+# 随包发布的基础库：全新安装时复制到 <程序目录>/data/petition.db，仅含管理员与预设字典
 extraResources:
   - from: resources/seed
     to: seed

@@ -2,22 +2,22 @@
   <div class="page home">
     <div class="home-toolbar">
       <div class="layer-tabs">
-        <button :class="{ on: active === 'clue' }" @click="active = 'clue'">线索</button>
-        <button :class="{ on: active === 'letter' }" @click="active = 'letter'">信访</button>
+        <button data-testid="home-tab-clue" :class="{ on: active === 'clue' }" @click="active = 'clue'">线索</button>
+        <button data-testid="home-tab-letter" :class="{ on: active === 'letter' }" @click="active = 'letter'">信访</button>
       </div>
       <div class="toolbar-right">
-        <el-radio-group v-model="reportMode" size="small">
+        <el-radio-group v-model="reportMode" data-testid="home-report-mode" size="small">
           <el-radio-button value="year">年报</el-radio-button>
           <el-radio-button value="month">月报</el-radio-button>
         </el-radio-group>
-        <el-select v-model="year" size="small" class="sel-year">
+        <el-select v-model="year" data-testid="home-year-select" size="small" class="sel-year">
           <el-option v-for="y in years" :key="y" :label="`${y} 年`" :value="y" />
         </el-select>
-        <el-select v-if="reportMode === 'month'" v-model="month" size="small" class="sel-month">
+        <el-select v-if="reportMode === 'month'" v-model="month" data-testid="home-month-select" size="small" class="sel-month">
           <el-option v-for="m in 12" :key="m" :label="`${m} 月`" :value="m" />
         </el-select>
         <span class="meta">{{ periodText }} · 更新 {{ updatedAt }}</span>
-        <el-button size="small" :icon="Refresh" @click="load">刷新</el-button>
+        <el-button data-testid="home-refresh" size="small" :icon="Refresh" @click="load">刷新</el-button>
       </div>
     </div>
 
@@ -28,7 +28,7 @@
       </header>
       <div class="method-wrap">
         <div class="method-grid">
-          <div v-for="(m, i) in methods" :key="m.name" class="method-card" title="查看对应数据集" @click="openMethod(m.name)">
+          <div v-for="(m, i) in methods" :key="m.name" :data-testid="'home-method-' + m.name" class="method-card" title="查看对应数据集" @click="openMethod(m.name)">
             <span class="dot" :style="{ background: palette[i % palette.length] }" />
             <span class="m-name">{{ m.name }}</span>
             <b>{{ m.value }}</b>
@@ -66,10 +66,10 @@
         <span class="card-note">当前未办结 {{ layer.total - layer.done }} 件</span>
       </header>
       <div class="hand-grid">
-        <div class="hand-cell" title="查看正在办理的数据集" @click="openState('doing')"><span>正在办理</span><b>{{ layer.doing }}</b></div>
-        <div class="hand-cell" title="查看暂存待查的数据集" @click="openState('hold')"><span>暂存待查</span><b>{{ layer.hold }}</b></div>
-        <div class="hand-cell" title="查看未处置的数据集" @click="openState('idle')"><span>未处置</span><b>{{ layer.idle }}</b></div>
-        <div class="hand-cell" title="查看已办结的数据集" @click="openState('done')"><span>已办结</span><b class="ok">{{ layer.done }}</b></div>
+        <div class="hand-cell" data-testid="home-state-doing" title="查看正在办理的数据集" @click="openState('doing')"><span>正在办理</span><b>{{ layer.doing }}</b></div>
+        <div class="hand-cell" data-testid="home-state-hold" title="查看暂存待查的数据集" @click="openState('hold')"><span>暂存待查</span><b>{{ layer.hold }}</b></div>
+        <div class="hand-cell" data-testid="home-state-idle" title="查看未处置的数据集" @click="openState('idle')"><span>未处置</span><b>{{ layer.idle }}</b></div>
+        <div class="hand-cell" data-testid="home-state-done" title="查看已办结的数据集" @click="openState('done')"><span>已办结</span><b class="ok">{{ layer.done }}</b></div>
       </div>
       <div class="hand-bar">
         <i
@@ -97,7 +97,7 @@
       </header>
       <div class="forms-body">
       <div class="forms-grid">
-        <div v-for="g in layer.forms" :key="g.name" class="form-group" title="查看对应数据集" @click="openForm(g.name)">
+        <div v-for="g in layer.forms" :key="g.name" :data-testid="'home-form-' + g.name" class="form-group" title="查看对应数据集" @click="openForm(g.name)">
           <div class="fg-head">
             <b>{{ g.name }}</b>
             <span>{{ g.value }} 件次</span>

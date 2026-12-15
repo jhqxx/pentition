@@ -41,6 +41,7 @@
             <el-form-item prop="username">
               <el-autocomplete
                 v-model="form.username"
+                data-testid="login-username"
                 :fetch-suggestions="suggestAccounts"
                 :trigger-on-focus="true"
                 value-key="username"
@@ -67,6 +68,7 @@
             <el-form-item prop="password">
               <el-input
                 v-model="form.password"
+                data-testid="login-password"
                 type="password"
                 placeholder="请输入密码"
                 aria-label="密码"
@@ -81,11 +83,11 @@
           </div>
 
           <div class="row">
-            <el-checkbox v-model="remember" class="remember">记住密码</el-checkbox>
+            <el-checkbox v-model="remember" data-testid="login-remember" class="remember">记住密码</el-checkbox>
             <span class="fhint">仅保存于本机</span>
           </div>
 
-          <el-button class="submit" :loading="loading" native-type="submit">登 录</el-button>
+          <el-button data-testid="login-submit" class="submit" :loading="loading" native-type="submit">登 录</el-button>
         </el-form>
 
         <div class="acct">

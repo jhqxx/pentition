@@ -3,27 +3,28 @@
 
     <div v-if="drilldownText" class="drilldown-bar">
       <span>报表下钻：{{ drilldownText }}</span>
-      <el-button link type="primary" size="small" @click="clearDrilldown">取消</el-button>
+      <el-button data-testid="complaints-drilldown-cancel" link type="primary" size="small" @click="clearDrilldown">取消</el-button>
     </div>
 
     <section class="filters">
       <div class="filter-main">
         <span v-if="!isClue && filter.clue" class="scope-chip">
           仅看线索 {{ filter.clue }}
-          <el-button link type="primary" size="small" @click="clearClueScope">取消</el-button>
+          <el-button data-testid="complaints-clue-scope-cancel" link type="primary" size="small" @click="clearClueScope">取消</el-button>
         </span>
         <span v-if="filter.code" class="scope-chip">
           仅看 {{ filter.code }}
-          <el-button link type="primary" size="small" @click="clearCodeScope">取消</el-button>
+          <el-button data-testid="complaints-code-scope-cancel" link type="primary" size="small" @click="clearCodeScope">取消</el-button>
         </span>
-        <el-select v-if="!convertView" v-model="filter.disposeForm" placeholder="处置形态" clearable class="w-132" @change="reload">
+        <el-select v-if="!convertView" v-model="filter.disposeForm" data-testid="complaints-filter-dispose-form" placeholder="处置形态" clearable class="w-132" @change="reload">
           <el-option v-for="item in disposeOptions" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
-        <el-select v-if="!convertView" v-model="filter.late" placeholder="办结时效" clearable class="w-112" @change="reload">
+        <el-select v-if="!convertView" v-model="filter.late" data-testid="complaints-filter-late" placeholder="办结时效" clearable class="w-112" @change="reload">
           <el-option label="超期办结" value="1" />
         </el-select>
         <el-input
           v-model="filter.keyword"
+          data-testid="complaints-filter-keyword"
           placeholder="编号 / 姓名 / 摘要 / 主办人"
           clearable
           class="search-input"
@@ -31,36 +32,36 @@
         />
       </div>
       <div class="head-actions">
-        <el-button :icon="Search" @click="reload">搜索</el-button>
-        <el-button :icon="RefreshLeft" @click="reset">重置</el-button>
-        <el-button v-if="!filter.deleted && !convertView" type="primary" :icon="Plus" @click="openNew">
+        <el-button data-testid="complaints-search" :icon="Search" @click="reload">搜索</el-button>
+        <el-button data-testid="complaints-reset" :icon="RefreshLeft" @click="reset">重置</el-button>
+        <el-button v-if="!filter.deleted && !convertView" data-testid="complaints-new" type="primary" :icon="Plus" @click="openNew">
           {{ isClue ? '新增线索' : '登记信访件' }}
         </el-button>
-        <el-button v-if="selection.length && !filter.deleted && !convertView" :icon="Delete" type="danger" plain @click="removeSelected">
+        <el-button v-if="selection.length && !filter.deleted && !convertView" data-testid="complaints-delete-selected" :icon="Delete" type="danger" plain @click="removeSelected">
           删除 {{ selection.length }} 条
         </el-button>
-        <el-button v-if="selection.length && filter.deleted && !convertView" :icon="RefreshRight" @click="restoreSelected">
+        <el-button v-if="selection.length && filter.deleted && !convertView" data-testid="complaints-restore-selected" :icon="RefreshRight" @click="restoreSelected">
           恢复 {{ selection.length }} 条
         </el-button>
-        <el-button v-if="!filter.deleted && !convertView" :icon="Download" @click="openExport">导出</el-button>
+        <el-button v-if="!filter.deleted && !convertView" data-testid="complaints-export" :icon="Download" @click="openExport">导出</el-button>
         <template v-if="!convertView">
           <el-dropdown v-if="pageCommands.length > 1" trigger="click" @command="onPageCommand">
-            <el-button :icon="MoreFilled">更多</el-button>
+            <el-button data-testid="complaints-more" :icon="MoreFilled">更多</el-button>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item v-for="item in pageCommands" :key="item.cmd" :command="item.cmd" :icon="item.icon">
+                <el-dropdown-item v-for="item in pageCommands" :key="item.cmd" :data-testid="'complaints-command-' + item.cmd" :command="item.cmd" :icon="item.icon">
                   {{ item.label }}
                 </el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
-          <el-button v-else-if="pageCommands.length === 1" :icon="pageCommands[0].icon" @click="onPageCommand(pageCommands[0].cmd)">
+          <el-button v-else-if="pageCommands.length === 1" :data-testid="'complaints-command-' + pageCommands[0].cmd" :icon="pageCommands[0].icon" @click="onPageCommand(pageCommands[0].cmd)">
             {{ pageCommands[0].label }}
           </el-button>
         </template>
         <span v-if="selection.length" class="sel-chip">
           已选 {{ selection.length }} 条
-          <el-button link type="primary" @click="clearSelection">清空</el-button>
+          <el-button data-testid="complaints-selection-clear" link type="primary" @click="clearSelection">清空</el-button>
         </span>
       </div>
     </section>
@@ -102,7 +103,7 @@
       <template #empty>
         <div class="tbl-empty">
           <p>{{ filter.deleted ? '回收站为空' : hasFilter ? '没有符合条件的记录' : '暂无记录' }}</p>
-          <el-button v-if="hasFilter && !filter.deleted" link type="primary" @click="reset">清空筛选条件</el-button>
+          <el-button v-if="hasFilter && !filter.deleted" data-testid="complaints-empty-reset" link type="primary" @click="reset">清空筛选条件</el-button>
         </div>
       </template>
       <template v-if="!convertView">
@@ -110,11 +111,11 @@
       <el-table-column prop="OriginalCode" :label="isClue ? '线索编号' : '信访编号'" :width="w('编号')" class-name="cell-mono" fixed="left">
         <template #default="{ row }">
           <div class="code-cell">
-            <el-button link type="primary" class="code-link" @click="openDetail(row)">{{ row.OriginalCode }}</el-button>
+            <el-button link type="primary" :data-testid="'row-code-' + row.OriginalCode" class="code-link" @click="openDetail(row)">{{ row.OriginalCode }}</el-button>
           </div>
           <div v-if="!isClue && row.ParentCode" class="code-sub">
             线索
-            <el-button link type="primary" @click="openLinked(row.ParentCode, 'clue')">{{ row.ParentCode }}</el-button>
+            <el-button link type="primary" :data-testid="'row-parent-clue-' + row.OriginalCode" @click="openLinked(row.ParentCode, 'clue')">{{ row.ParentCode }}</el-button>
           </div>
         </template>
       </el-table-column>
@@ -154,6 +155,7 @@
             v-if="childCounts[row.OriginalCode]"
             link
             type="primary"
+            :data-testid="'row-letters-' + row.OriginalCode"
             @click="focusLetters(row.OriginalCode)"
           >
             {{ childCounts[row.OriginalCode] }}
@@ -189,31 +191,32 @@
         <template #default="{ row }">
           <template v-if="filter.deleted">
             <div class="act-line">
-              <el-button link type="primary" @click="openDetail(row)">查看</el-button>
-              <el-button link @click="restoreRow(row)">恢复</el-button>
+              <el-button link type="primary" :data-testid="'row-detail-' + row.OriginalCode" @click="openDetail(row)">查看</el-button>
+              <el-button link :data-testid="'row-restore-' + row.OriginalCode" @click="restoreRow(row)">恢复</el-button>
             </div>
           </template>
           <template v-else-if="isClue">
             <div class="act-line">
-              <el-button link type="primary" @click="openHandle(row)">办理</el-button>
-              <el-button link type="primary" @click="openDetail(row)">查看</el-button>
-              <el-button link @click="openEdit(row)">编辑</el-button>
-              <el-button link type="danger" @click="removeRow(row)">删除</el-button>
+              <el-button link type="primary" :data-testid="'row-handle-' + row.OriginalCode" @click="openHandle(row)">办理</el-button>
+              <el-button link type="primary" :data-testid="'row-detail-' + row.OriginalCode" @click="openDetail(row)">查看</el-button>
+              <el-button link :data-testid="'row-edit-' + row.OriginalCode" @click="openEdit(row)">编辑</el-button>
+              <el-button link type="danger" :data-testid="'row-delete-' + row.OriginalCode" @click="removeRow(row)">删除</el-button>
             </div>
           </template>
           <template v-else>
             <div class="act-line">
-              <el-button v-if="!filter.deleted" link type="primary" @click="openHandle(row)">办理</el-button>
-              <el-button link type="primary" @click="openDetail(row)">查看</el-button>
+              <el-button v-if="!filter.deleted" link type="primary" :data-testid="'row-handle-' + row.OriginalCode" @click="openHandle(row)">办理</el-button>
+              <el-button link type="primary" :data-testid="'row-detail-' + row.OriginalCode" @click="openDetail(row)">查看</el-button>
               <el-button
                 v-if="!isClue && !row.ParentCode"
                 link
                 type="primary"
+                :data-testid="'row-convert-' + row.OriginalCode"
                 @click="convertToClue('basic', String(row.OriginalCode))"
               >转线索</el-button>
             </div>
             <div class="act-line">
-              <el-button link @click="openEdit(row)">编辑</el-button>
+              <el-button link :data-testid="'row-edit-' + row.OriginalCode" @click="openEdit(row)">编辑</el-button>
               <el-tooltip
                 v-if="!isClue && row.ParentCode"
                 :content="!allowUnlink && row.ConvertedTime ? '系统设置已禁止取消该关联' : ''"
@@ -221,10 +224,12 @@
                 :show-after="300"
                 :disabled="allowUnlink || !row.ConvertedTime"
               >
-                <el-button link :disabled="!allowUnlink && !!row.ConvertedTime" @click="unlinkRow(row)">取消关联</el-button>
+                <el-button link :data-testid="'row-unlink-' + row.OriginalCode" :disabled="!allowUnlink && !!row.ConvertedTime" @click="unlinkRow(row)">取消关联</el-button>
               </el-tooltip>
-              <el-button v-if="!isClue && !row.ParentCode" link @click="openAssign(row)">关联</el-button>
-              <el-button link type="danger" @click="removeRow(row)">删除</el-button>
+              <el-button v-if="!isClue" link :data-testid="'row-assign-' + row.OriginalCode" @click="openAssign(row)">
+                {{ row.ParentCode ? '调整关联' : '关联' }}
+              </el-button>
+              <el-button link type="danger" :data-testid="'row-delete-' + row.OriginalCode" @click="removeRow(row)">删除</el-button>
             </div>
           </template>
         </template>
@@ -234,7 +239,7 @@
         <el-table-column type="index" label="序号" :width="cw('序号', 60)" align="center" />
         <el-table-column label="信访编号" :width="cw('信访编号', 156)" class-name="cell-mono">
           <template #default="{ row }">
-            <el-button link type="primary" class="code-link" @click="openDetail(row)">{{ row.OriginalCode }}</el-button>
+            <el-button link type="primary" :data-testid="'row-code-' + row.OriginalCode" class="code-link" @click="openDetail(row)">{{ row.OriginalCode }}</el-button>
           </template>
         </el-table-column>
         <el-table-column label="被反映人/单位" :min-width="cw('被反映人/单位', 200)">
@@ -250,21 +255,18 @@
           <template #default="{ row }">
             <div v-if="row.ParentCode" class="conv-cell">
               <el-tag size="small" type="success" effect="plain">已转</el-tag>
-              <el-button link type="primary" @click="focusClue(row.ParentCode)">{{ row.ParentCode }}</el-button>
+              <el-button link type="primary" :data-testid="'convert-row-focus-clue-' + row.OriginalCode" @click="focusClue(row.ParentCode)">{{ row.ParentCode }}</el-button>
             </div>
             <div v-else class="conv-cell">
-              <el-tag size="small" effect="plain">未转</el-tag>
-              <el-button link type="primary" @click="convertToClue('basic', String(row.OriginalCode))">
-                转为线索
-              </el-button>
+              <el-tag size="small" effect="plain">—</el-tag>
             </div>
           </template>
         </el-table-column>
         <el-table-column label="操作" :width="cw('操作', 156)" fixed="right" align="left" class-name="cell-actions">
           <template #default="{ row }">
             <div class="act-line">
-              <el-button link type="primary" @click="openDetail(row)">查看</el-button>
-              <el-button v-if="row.ParentCode" link type="danger" @click="cancelConvert(row)">取消转线索</el-button>
+              <el-button link type="primary" :data-testid="'row-detail-' + row.OriginalCode" @click="openDetail(row)">查看</el-button>
+              <el-button v-if="row.ParentCode" link type="danger" :data-testid="'convert-row-cancel-' + row.OriginalCode" @click="cancelConvert(row)">取消转线索</el-button>
             </div>
           </template>
         </el-table-column>
@@ -292,16 +294,16 @@
           <div class="drawer-actions">
             <template v-if="detail && !isClue">
               <template v-if="!detail.ParentCode">
-                <el-button class="act" size="small" @click="convertToClue('basic')">转为线索</el-button>
-                <el-button class="act" size="small" type="primary" plain @click="convertToClue('full')">转线索（含办理）</el-button>
+                <el-button class="act" data-testid="detail-convert-basic" size="small" @click="convertToClue('basic')">转为线索</el-button>
+                <el-button class="act" data-testid="detail-convert-full" size="small" type="primary" plain @click="convertToClue('full')">转线索（含办理）</el-button>
               </template>
               <span v-else class="converted-tag">已转线索</span>
             </template>
-            <el-button v-if="detail && !detail.IsDeleted" class="act" size="small" @click="handleFromDetail">办理</el-button>
-            <el-button v-if="detail && !detail.IsDeleted" class="act" size="small" :icon="Edit" @click="editFromDetail">
+              <el-button v-if="detail && !detail.IsDeleted" class="act" data-testid="detail-handle" size="small" @click="handleFromDetail">办理</el-button>
+              <el-button v-if="detail && !detail.IsDeleted" class="act" data-testid="detail-edit" size="small" :icon="Edit" @click="editFromDetail">
               编辑
             </el-button>
-            <el-button v-if="detail" class="act" size="small" :icon="Printer" @click="printOne">打印</el-button>
+            <el-button v-if="detail" class="act" data-testid="detail-print" size="small" :icon="Printer" @click="printOne">打印</el-button>
           </div>
         </div>
       </template>
@@ -309,7 +311,7 @@
         <section v-if="!isClue && detail.ParentCode" class="linked">
           <h3>所属线索</h3>
           <p class="linked-row">
-            <el-button link type="primary" class="mono" @click="openLinked(detail.ParentCode, 'clue')">
+            <el-button link type="primary" class="mono" data-testid="detail-linked-clue" @click="openLinked(detail.ParentCode, 'clue')">
               {{ detail.ParentCode }}
             </el-button>
             <span class="linked-hint">点编号查看线索详情</span>
@@ -347,7 +349,7 @@
             </el-table-column>
             <el-table-column label="操作" width="70">
               <template #default="{ row }">
-                <el-button link type="primary" @click="openLinked(row.OriginalCode, 'letter')">查看</el-button>
+                <el-button link type="primary" :data-testid="'detail-related-view-' + row.OriginalCode" @click="openLinked(row.OriginalCode, 'letter')">查看</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -505,8 +507,8 @@
         <div class="hfoot">
           <span class="hfoot-hint">是否办结选「是」会自动带出办结时间；是否超期选「是」需填超期原因</span>
           <div class="hfoot-acts">
-            <el-button @click="handleVisible = false">取消</el-button>
-            <el-button type="primary" :loading="handleSaving" @click="saveHandle">保存办理情况</el-button>
+            <el-button data-testid="handle-cancel" @click="handleVisible = false">取消</el-button>
+            <el-button data-testid="handle-save" type="primary" :loading="handleSaving" @click="saveHandle">保存办理情况</el-button>
           </div>
         </div>
       </template>
@@ -517,7 +519,7 @@
         <section v-if="linkedKind === 'letter' && linked.ParentCode" class="linked">
           <h3>所属线索</h3>
           <p class="linked-row">
-            <el-button link type="primary" class="mono" @click="openLinked(linked.ParentCode, 'clue')">
+            <el-button link type="primary" class="mono" data-testid="linked-parent-clue" @click="openLinked(linked.ParentCode, 'clue')">
               {{ linked.ParentCode }}
             </el-button>
             <span class="linked-hint">点编号查看线索详情</span>
@@ -540,7 +542,7 @@
             </el-table-column>
             <el-table-column label="操作" width="76" class-name="cell-actions">
               <template #default="{ row }">
-                <el-button link type="primary" @click="openLinked(String(row.OriginalCode), 'letter')">查看</el-button>
+                <el-button link type="primary" :data-testid="'linked-related-view-' + row.OriginalCode" @click="openLinked(String(row.OriginalCode), 'letter')">查看</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -566,11 +568,11 @@
       @mousedown.stop
       @keydown="onHeaderMenuKeydown"
     >
-      <button ref="colMenuFirst" type="button" class="col-menu-item" role="menuitem" @click="exportHeaderColumn">
+      <button ref="colMenuFirst" data-testid="header-menu-export-column" type="button" class="col-menu-item" role="menuitem" @click="exportHeaderColumn">
         <span class="col-menu-name">{{ headerMenu.label }}</span>
         <span class="col-menu-hint">只导出这一列</span>
       </button>
-      <button type="button" class="col-menu-item" role="menuitem" @click="exportWholeTable">
+      <button data-testid="header-menu-export-all" type="button" class="col-menu-item" role="menuitem" @click="exportWholeTable">
         <span class="col-menu-name">全部列</span>
         <span class="col-menu-hint">打开导出面板</span>
       </button>
@@ -583,7 +585,7 @@
           <h2>导出{{ isClue ? '线索' : '信访件' }}</h2>
           <p>选好行范围和列，导出的 Excel 只含你勾的列。</p>
         </div>
-        <el-button class="ex-close" link :icon="Close" title="关闭" @click="exportVisible = false" />
+        <el-button class="ex-close" data-testid="export-close" link :icon="Close" title="关闭" @click="exportVisible = false" />
       </div>
       <div class="ex-body">
         <section class="ex-sec">
@@ -597,16 +599,16 @@
         <section class="ex-sec ex-sec-grow">
           <h3>哪些列 <span class="ex-count">{{ pickedColumns.length }} / {{ allColumns.length }}</span></h3>
           <div class="ex-tools">
-            <el-input v-model="colKeyword" size="small" clearable placeholder="搜索列名" />
-            <el-button link type="primary" @click="pickAllColumns">全选</el-button>
-            <el-button link @click="pickedColumns = []">清空</el-button>
+            <el-input v-model="colKeyword" data-testid="export-column-search" size="small" clearable placeholder="搜索列名" />
+            <el-button data-testid="export-pick-all" link type="primary" @click="pickAllColumns">全选</el-button>
+            <el-button data-testid="export-clear-columns" link @click="pickedColumns = []">清空</el-button>
           </div>
           <div class="ex-list">
             <template v-for="group in filteredGroups" :key="group.title">
               <p class="ex-group">{{ group.title }}</p>
               <div v-for="name in group.columns" :key="name" class="ex-row">
-                <el-checkbox v-model="pickedColumns" :value="name">{{ name }}</el-checkbox>
-                <el-button link class="ex-only" @click="pickedColumns = [name]">仅此列</el-button>
+                <el-checkbox v-model="pickedColumns" :data-testid="'export-column-' + name" :value="name">{{ name }}</el-checkbox>
+                <el-button link class="ex-only" :data-testid="'export-only-' + name" @click="pickedColumns = [name]">仅此列</el-button>
               </div>
             </template>
             <p v-if="!filteredGroups.length" class="ex-hint">没有匹配的列名。</p>
@@ -646,12 +648,12 @@
           </span>
           <p v-if="lastExport" class="ex-last">
             上次导出：<span class="mono">{{ lastExport.file }}</span> · {{ lastExport.time }}
-            <el-button link type="primary" @click="revealDownloads">打开下载文件夹</el-button>
+            <el-button data-testid="export-reveal-downloads" link type="primary" @click="revealDownloads">打开下载文件夹</el-button>
           </p>
         </div>
         <div class="ex-actions">
-          <el-button @click="exportVisible = false">取消</el-button>
-          <el-button type="primary" :disabled="!pickedColumns.length" :loading="exporting" @click="doExport">导出</el-button>
+          <el-button data-testid="export-cancel" @click="exportVisible = false">取消</el-button>
+          <el-button data-testid="export-submit" type="primary" :disabled="!pickedColumns.length" :loading="exporting" @click="doExport">导出</el-button>
         </div>
       </footer>
     </el-drawer>
@@ -660,6 +662,7 @@
       <p class="assign-hint">已选 {{ assignCodes.length }} 件信访件。选择一条问题线索作为主单。</p>
       <el-select
         v-model="assignClue"
+        data-testid="assign-clue-select"
         filterable
         remote
         remote-show-suffix
@@ -687,10 +690,10 @@
       </el-select>
       <template #footer>
         <div class="assign-footer">
-          <el-button v-if="assignExisting" link type="danger" @click="detachAssign">解除当前关联</el-button>
+          <el-button v-if="assignExisting" data-testid="assign-detach" link type="danger" @click="detachAssign">解除当前关联</el-button>
           <span class="assign-spacer"></span>
-          <el-button @click="assignVisible = false">取消</el-button>
-          <el-button :disabled="!assignClue" type="primary" @click="confirmAssign">关联</el-button>
+          <el-button data-testid="assign-cancel" @click="assignVisible = false">取消</el-button>
+          <el-button data-testid="assign-confirm" :disabled="!assignClue" type="primary" @click="confirmAssign">关联</el-button>
         </div>
       </template>
     </el-dialog>
@@ -1962,9 +1965,13 @@ async function exportHeaderColumn(): Promise<void> {
   headerMenu.value = null
   if (!menu) return
   const category = isClue.value ? '0' : '1'
+  const columns = [...menu.columns]
+  const plainFilter = JSON.parse(JSON.stringify({ ...filter })) as Record<string, unknown>
+  delete plainFilter.page
+  delete plainFilter.pageSize
   const payload = selection.value.length
-    ? { codes: selection.value.map((row) => String(row.OriginalCode)), columns: menu.columns, category }
-    : { filter: { ...filter, page: undefined, pageSize: undefined }, columns: menu.columns, category }
+    ? { codes: selection.value.map((row) => String(row.OriginalCode)), columns, category }
+    : { filter: plainFilter, columns, category }
   notifyExport(await window.api.exports.complaints(payload))
 }
 

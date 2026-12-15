@@ -13,6 +13,7 @@
             <span class="brand-sub">审查调查工作平台</span>
           </span>
           <button
+          data-testid="layout-toggle"
           class="bar-btn brand-toggle"
           title="收起菜单"
           :aria-label="collapsed ? '展开菜单' : '收起菜单'"
@@ -29,6 +30,7 @@
             <RouterLink
               v-else
               :to="entry.to"
+              :data-testid="'nav-' + entry.id"
               class="nav-item"
               :class="{ active: isActive(entry) }"
               :title="entry.label"
@@ -43,7 +45,7 @@
         </nav>
 
         <div class="foot">
-          <button class="foot-user" title="个人信息" @click="openProfile">
+          <button class="foot-user" data-testid="layout-profile" title="个人信息" @click="openProfile">
             <span class="avatar">{{ initial }}</span>
             <span class="foot-user-text">
               <span class="foot-name">{{ session.user?.realName }}</span>
@@ -52,6 +54,7 @@
           </button>
           <button
             v-if="session.user?.role === 'Admin'"
+            data-testid="layout-settings"
             class="bar-btn foot-gear"
             title="系统设置"
             aria-label="系统设置"
@@ -59,7 +62,7 @@
           >
             <el-icon><Setting /></el-icon>
           </button>
-          <button class="bar-btn foot-out" title="退出登录" aria-label="退出登录" @click="logout">
+          <button class="bar-btn foot-out" data-testid="layout-logout" title="退出登录" aria-label="退出登录" @click="logout">
             <el-icon><SwitchButton /></el-icon>
           </button>
         </div>
@@ -97,33 +100,33 @@
 
       <el-form label-width="4.5rem" label-position="left" class="profile-form" @submit.prevent>
         <el-form-item label="姓名">
-          <el-input v-model="profileForm.realName" maxlength="20" placeholder="请输入姓名" />
+          <el-input v-model="profileForm.realName" data-testid="layout-profile-name" maxlength="20" placeholder="请输入姓名" />
         </el-form-item>
         <el-form-item label="部门">
-          <el-input v-model="profileForm.department" maxlength="40" placeholder="如：系统管理部" />
+          <el-input v-model="profileForm.department" data-testid="layout-profile-department" maxlength="40" placeholder="如：系统管理部" />
         </el-form-item>
         <el-form-item label="邮箱">
-          <el-input v-model="profileForm.email" maxlength="60" placeholder="可选" />
+          <el-input v-model="profileForm.email" data-testid="layout-profile-email" maxlength="60" placeholder="可选" />
         </el-form-item>
         <el-form-item label="手机">
-          <el-input v-model="profileForm.phone" maxlength="20" placeholder="可选" />
+          <el-input v-model="profileForm.phone" data-testid="layout-profile-phone" maxlength="20" placeholder="可选" />
         </el-form-item>
       </el-form>
 
       <div class="pwd-block">
         <div class="pwd-title">
           <span>修改登录密码</span>
-          <el-button text type="primary" :loading="savingPwd" @click="savePassword">保存新密码</el-button>
+          <el-button data-testid="layout-save-password" text type="primary" :loading="savingPwd" @click="savePassword">保存新密码</el-button>
         </div>
         <el-form label-width="4.5rem" label-position="left" @submit.prevent>
           <el-form-item label="原密码">
-            <el-input v-model="pwdForm.oldPassword" type="password" show-password placeholder="请输入原密码" />
+            <el-input v-model="pwdForm.oldPassword" data-testid="layout-password-old" type="password" show-password placeholder="请输入原密码" />
           </el-form-item>
           <el-form-item label="新密码">
-            <el-input v-model="pwdForm.newPassword" type="password" show-password placeholder="至少 6 位" />
+            <el-input v-model="pwdForm.newPassword" data-testid="layout-password-new" type="password" show-password placeholder="至少 6 位" />
           </el-form-item>
           <el-form-item label="确认">
-            <el-input v-model="pwdForm.confirm" type="password" show-password placeholder="再次输入新密码" />
+            <el-input v-model="pwdForm.confirm" data-testid="layout-password-confirm" type="password" show-password placeholder="再次输入新密码" />
           </el-form-item>
         </el-form>
       </div>
@@ -131,8 +134,8 @@
       <template #footer>
         <div class="dlg-foot">
           <span class="dlg-foot-right">
-            <el-button @click="profileOpen = false">关闭</el-button>
-            <el-button type="primary" :loading="savingProfile" @click="saveProfile">保存</el-button>
+            <el-button data-testid="layout-profile-close" @click="profileOpen = false">关闭</el-button>
+            <el-button data-testid="layout-profile-save" type="primary" :loading="savingProfile" @click="saveProfile">保存</el-button>
           </span>
         </div>
       </template>
@@ -148,20 +151,20 @@
       <p class="pwd-alert">检测到当前使用的是默认密码（admin / admin123），为保障数据安全，请立即修改。</p>
       <el-form label-width="4.5rem" label-position="left" @submit.prevent>
         <el-form-item label="原密码">
-          <el-input v-model="forcePwd.old" type="password" show-password placeholder="请输入原密码" />
+            <el-input v-model="forcePwd.old" data-testid="layout-force-password-old" type="password" show-password placeholder="请输入原密码" />
         </el-form-item>
         <el-form-item label="新密码">
-          <el-input v-model="forcePwd.new" type="password" show-password placeholder="至少 6 位" />
+            <el-input v-model="forcePwd.new" data-testid="layout-force-password-new" type="password" show-password placeholder="至少 6 位" />
         </el-form-item>
         <el-form-item label="确认">
-          <el-input v-model="forcePwd.confirm" type="password" show-password placeholder="再次输入新密码" />
+            <el-input v-model="forcePwd.confirm" data-testid="layout-force-password-confirm" type="password" show-password placeholder="再次输入新密码" />
         </el-form-item>
       </el-form>
       <template #footer>
         <div class="dlg-foot">
           <span class="dlg-foot-right">
-            <el-button @click="forcePwdOpen = false">稍后再说</el-button>
-            <el-button type="primary" :loading="savingForcePwd" @click="saveForcePwd">保存新密码</el-button>
+            <el-button data-testid="layout-force-password-later" @click="forcePwdOpen = false">稍后再说</el-button>
+            <el-button data-testid="layout-force-password-save" type="primary" :loading="savingForcePwd" @click="saveForcePwd">保存新密码</el-button>
           </span>
         </div>
       </template>
@@ -248,6 +251,7 @@ type CountKey = 'letters' | 'clues' | 'open' | 'done' | 'convert'
 
 interface NavLink {
   kind: 'item'
+  id: string
   to: { path: string; query?: Record<string, string> }
   label: string
   icon: Component
@@ -261,18 +265,18 @@ type NavEntry = NavGroup | NavLink
 /** 导航按粗搞分组：信访线索 / 案件（案件就是线索的两个办结状态分页） */
 const navItems = computed<NavEntry[]>(() => {
   const items: NavEntry[] = [
-    { kind: 'item', to: { path: '/home' }, label: '主页', icon: markRaw(Odometer) },
+    { kind: 'item', id: 'home', to: { path: '/home' }, label: '主页', icon: markRaw(Odometer) },
     { kind: 'group', label: '信访线索' },
-    { kind: 'item', to: { path: '/complaints' }, label: '信访', icon: markRaw(Files), count: 'letters' },
-    { kind: 'item', to: { path: '/complaints', query: { parent: 'any' } }, label: '信访转线索', icon: markRaw(Share), count: 'convert' },
-    { kind: 'item', to: { path: '/clues' }, label: '线索', icon: markRaw(Guide), count: 'clues' },
+    { kind: 'item', id: 'complaints', to: { path: '/complaints' }, label: '信访', icon: markRaw(Files), count: 'letters' },
+    { kind: 'item', id: 'converted', to: { path: '/complaints', query: { parent: 'any' } }, label: '信访转线索', icon: markRaw(Share), count: 'convert' },
+    { kind: 'item', id: 'clues', to: { path: '/clues' }, label: '线索', icon: markRaw(Guide), count: 'clues' },
     { kind: 'group', label: '案件管理' },
-    { kind: 'item', to: { path: '/clues', query: { completed: '否' } }, label: '未完结', icon: markRaw(Clock), count: 'open' },
-    { kind: 'item', to: { path: '/clues', query: { completed: '是' } }, label: '已完结', icon: markRaw(CircleCheck), count: 'done' },
+    { kind: 'item', id: 'open', to: { path: '/clues', query: { completed: '否' } }, label: '未完结', icon: markRaw(Clock), count: 'open' },
+    { kind: 'item', id: 'done', to: { path: '/clues', query: { completed: '是' } }, label: '已完结', icon: markRaw(CircleCheck), count: 'done' },
     { kind: 'group', label: '系统管理' },
-    { kind: 'item', to: { path: '/dicts' }, label: '基础字典', icon: markRaw(Collection), admin: true },
-    { kind: 'item', to: { path: '/users' }, label: '用户管理', icon: markRaw(User), admin: true },
-    { kind: 'item', to: { path: '/logs' }, label: '操作日志', icon: markRaw(Tickets), admin: true }
+    { kind: 'item', id: 'dicts', to: { path: '/dicts' }, label: '基础字典', icon: markRaw(Collection), admin: true },
+    { kind: 'item', id: 'users', to: { path: '/users' }, label: '用户管理', icon: markRaw(User), admin: true },
+    { kind: 'item', id: 'logs', to: { path: '/logs' }, label: '操作日志', icon: markRaw(Tickets), admin: true }
   ]
   return items.filter((entry) => entry.kind === 'group' || !entry.admin || session.user?.role === 'Admin')
 })

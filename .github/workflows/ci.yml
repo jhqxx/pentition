@@ -16,8 +16,9 @@ permissions:
 
 jobs:
   verify:
-    name: 版本与构建校验
+    name: 版本、单测与契约校验
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     outputs:
       version: ${{ steps.ver.outputs.version }}
     steps:
@@ -35,6 +36,10 @@ jobs:
         run: pnpm typecheck
       - name: 构建渲染层与主进程
         run: pnpm build
+      - name: 单元测试与覆盖率
+        run: pnpm test:unit:coverage
+      - name: 交互与 IPC 静态契约审计
+        run: pnpm test:contracts
       - name: 版本自检
         id: ver
         shell: bash
@@ -47,12 +52,64 @@ jobs:
           fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "APP_VERSION=${VERSION}"
+      - name: 上传校验产物
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Verify-Results-${{ github.sha }}
+          path: |
+            test-results/unit-results.json
+            test-results/unit-junit.xml
+            test-results/ipc-hits.json
+            test-results/coverage
+            test-results/contracts
+          if-no-files-found: warn
+
+  smoke-e2e:
+    name: Windows 冒烟 E2E
+    needs: verify
+    if: |
+      github.event_name == 'pull_request' ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/'))
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: 安装依赖
+        shell: bash
+        run: pnpm install --frozen-lockfile
+      - name: 构建
+        run: pnpm build
+      - name: 冒烟 E2E（登录、导航、首页）
+        run: pnpm test:e2e:smoke
+      - name: 上传冒烟产物
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Smoke-E2E-${{ github.sha }}
+          path: |
+            test-results/e2e-results.json
+            test-results/e2e-junit.xml
+            test-results/e2e-html
+            test-results/e2e-artifacts
+          if-no-files-found: warn
 
   build-windows:
-    name: Windows 安装包
+    name: Windows 全量测试与安装包
     needs: verify
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -70,15 +127,36 @@ jobs:
           code=${PIPESTATUS[0]}
           if [ $code -ne 0 ]; then
             { echo '### pnpm install 失败（Windows）'; echo '```'; tail -80 install.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-            grep -E 'ERR_PNPM|Error:|error |gyp ERR|prebuild|ELIFECYCLE' install.log | tail -6 | while IFS= read -r line; do echo "::error title=pnpm-install-$tag::$line"; done
+            grep -E 'ERR_PNPM|Error:|error |gyp ERR|prebuild|ELIFECYCLE' install.log | tail -6 | while IFS= read -r line; do echo "::error title=pnpm-install-$GITHUB_REF_NAME::$line"; done
             exit $code
           fi
-      - run: pnpm build
+      - name: 类型检查
+        run: pnpm typecheck
+      - name: 构建
+        run: pnpm build
+      - name: 单元测试与覆盖率
+        run: pnpm test:unit:coverage
+      - name: 全量 E2E
+        run: pnpm test:e2e
+      - name: 运行时交互与 IPC 契约审计
+        run: pnpm test:contracts:runtime
       - name: 打包 Windows（nsis + portable）
         run: pnpm exec electron-builder --win nsis portable --x64 --publish never
       - name: 生成 Windows 绿色版（完整程序目录 + data 压缩包）
         run: node scripts/package-portable-win.mjs
-      - uses: actions/upload-artifact@v4
+      - name: 验证绿色包便携数据目录与空种子
+        run: node scripts/verify-portable-data-dir.mjs --zip "release/Petition-${{ needs.verify.outputs.version }}-win-x64-portable.zip" --label Windows
+      - name: 上一正式版升级测试
+        run: node scripts/upgrade-test.mjs --new-exe release/win-unpacked/Petition.exe
+      - name: 生成测试报告
+        if: always()
+        run: node scripts/generate-test-report.mjs
+      - name: 打包测试报告
+        if: always()
+        run: node scripts/package-test-report.mjs --label Windows
+      - name: 上传 Windows 安装包
+        if: success()
+        uses: actions/upload-artifact@v4
         with:
           name: Petition-Windows-${{ needs.verify.outputs.version }}
           path: |
@@ -87,12 +165,22 @@ jobs:
             release/*.yml
             release/*-win-x64-portable.zip
           if-no-files-found: error
+      - name: 上传 Windows 测试报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Petition-Windows-Report-${{ needs.verify.outputs.version }}
+          path: release/Petition-Test-Report-${{ needs.verify.outputs.version }}-Windows.zip
+          if-no-files-found: warn
 
   build-macos:
-    name: macOS 安装包 (arm64)
+    name: macOS 全量测试与安装包 (arm64)
     needs: verify
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -110,26 +198,58 @@ jobs:
           code=${PIPESTATUS[0]}
           if [ $code -ne 0 ]; then
             { echo '### pnpm install 失败（macOS）'; echo '```'; tail -80 install.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-            grep -E 'ERR_PNPM|Error:|error |gyp ERR|prebuild|ELIFECYCLE' install.log | tail -6 | while IFS= read -r line; do echo "::error title=pnpm-install-$tag::$line"; done
+            grep -E 'ERR_PNPM|Error:|error |gyp ERR|prebuild|ELIFECYCLE' install.log | tail -6 | while IFS= read -r line; do echo "::error title=pnpm-install-$GITHUB_REF_NAME::$line"; done
             exit $code
           fi
-      - run: pnpm build
+      - name: 类型检查
+        run: pnpm typecheck
+      - name: 构建
+        run: pnpm build
+      - name: 单元测试与覆盖率
+        run: pnpm test:unit:coverage
+      - name: 全量 E2E
+        run: pnpm test:e2e
+      - name: 运行时交互与 IPC 契约审计
+        run: pnpm test:contracts:runtime
       - name: 打包 macOS（dmg arm64，未签名）
         run: pnpm exec electron-builder --mac --arm64 --publish never
-      - uses: actions/upload-artifact@v4
+      - name: 生成 macOS 绿色版（.app + data 压缩包）
+        run: node scripts/package-portable.mjs
+      - name: 验证绿色包便携数据目录与空种子
+        run: node scripts/verify-portable-data-dir.mjs --zip "release/Petition-${{ needs.verify.outputs.version }}-mac-arm64-portable.zip" --label macOS
+      - name: 上一正式版升级测试
+        run: node scripts/upgrade-test.mjs --new-exe release/mac-arm64/Petition.app
+      - name: 生成测试报告
+        if: always()
+        run: node scripts/generate-test-report.mjs
+      - name: 打包测试报告
+        if: always()
+        run: node scripts/package-test-report.mjs --label macOS
+      - name: 上传 macOS 安装包
+        if: success()
+        uses: actions/upload-artifact@v4
         with:
           name: Petition-macOS-${{ needs.verify.outputs.version }}
           path: |
             release/*.dmg
             release/*.blockmap
             release/*.yml
+            release/*-mac-arm64-portable.zip
           if-no-files-found: error
+      - name: 上传 macOS 测试报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Petition-macOS-Report-${{ needs.verify.outputs.version }}
+          path: release/Petition-Test-Report-${{ needs.verify.outputs.version }}-macOS.zip
+          if-no-files-found: warn
 
   release:
     name: 发布到 GitHub Release
     needs: [verify, build-windows, build-macos]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
@@ -149,9 +269,12 @@ jobs:
             - Windows 绿色目录版（推荐）：`*-win-x64-portable.zip`，解压后运行 `Petition.exe`，启动更快，数据在同级 `data/`
             - Windows 单文件免安装版：`*-portable.exe`，每次启动会自解压到临时目录，速度较慢
             - macOS：dmg + 绿色版 zip（arm64，未签名；绿色版解压后连 data 一起用）
+            - 自动化测试报告：`Petition-Test-Report-${{ needs.verify.outputs.version }}-Windows.zip`、`Petition-Test-Report-${{ needs.verify.outputs.version }}-macOS.zip`（含单元测试覆盖率、全量 E2E、交互/IPC 契约审计、上一正式版升级测试）
+            - 发布门禁：Windows 与 macOS 全量测试、运行时契约审计、上一正式版升级测试全部通过后才会生成此 Release
           files: |
             artifacts/*.exe
             artifacts/*.dmg
             artifacts/*.blockmap
             artifacts/*-portable.zip
+            artifacts/Petition-Test-Report-*.zip
           fail_on_unmatched_files: false

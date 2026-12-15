@@ -2,20 +2,20 @@
   <div class="page">
     <section class="block">
       <div class="user-toolbar">
-        <el-input v-model="kw" placeholder="用户名 / 姓名 / 部门 / 电话" clearable :prefix-icon="Search" class="w-search" />
-        <el-select v-model="roleFilter" placeholder="角色" clearable class="w-role">
+        <el-input v-model="kw" data-testid="users-filter-keyword" placeholder="用户名 / 姓名 / 部门 / 电话" clearable :prefix-icon="Search" class="w-search" />
+        <el-select v-model="roleFilter" data-testid="users-filter-role" placeholder="角色" clearable class="w-role">
           <el-option label="管理员" value="Admin" />
           <el-option label="普通用户" value="User" />
         </el-select>
-        <el-select v-model="stateFilter" placeholder="状态" clearable class="w-state">
+        <el-select v-model="stateFilter" data-testid="users-filter-state" placeholder="状态" clearable class="w-state">
           <el-option label="启用" value="on" />
           <el-option label="停用" value="off" />
         </el-select>
-        <el-button :icon="Refresh" @click="resetFilter">重置</el-button>
+        <el-button data-testid="users-reset" :icon="Refresh" @click="resetFilter">重置</el-button>
         <span class="count-hint">共 {{ filteredRows.length }} 人</span>
         <div class="user-toolbar-actions">
-          <el-button :icon="RefreshLeft" @click="toggleRecycle">{{ deleted ? '返回列表' : '回收站' }}</el-button>
-          <el-button v-if="!deleted" type="primary" :icon="Plus" @click="openCreate">新增用户</el-button>
+          <el-button data-testid="users-toggle-recycle" :icon="RefreshLeft" @click="toggleRecycle">{{ deleted ? '返回列表' : '回收站' }}</el-button>
+          <el-button v-if="!deleted" data-testid="users-create" type="primary" :icon="Plus" @click="openCreate">新增用户</el-button>
         </div>
       </div>
 
@@ -45,14 +45,14 @@
         <el-table-column label="操作" width="190" fixed="right" class-name="cell-actions">
           <template #default="{ row }">
             <template v-if="deleted">
-              <el-button link type="primary" @click="restore(row)">恢复</el-button>
+              <el-button link type="primary" :data-testid="'users-restore-' + row.Id" @click="restore(row)">恢复</el-button>
             </template>
             <template v-else>
-              <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-              <el-button link type="primary" @click="openReset(row)">重置密码</el-button>
+              <el-button link type="primary" :data-testid="'users-edit-' + row.Id" @click="openEdit(row)">编辑</el-button>
+              <el-button link type="primary" :data-testid="'users-reset-password-' + row.Id" @click="openReset(row)">重置密码</el-button>
               <el-tooltip :disabled="row.Username !== 'admin'" content="内置管理员账号不能删除" placement="top">
                 <span>
-                  <el-button link type="danger" :disabled="row.Username === 'admin'" @click="remove(row)">删除</el-button>
+                  <el-button link type="danger" :data-testid="'users-delete-' + row.Id" :disabled="row.Username === 'admin'" @click="remove(row)">删除</el-button>
                 </span>
               </el-tooltip>
             </template>
@@ -61,7 +61,7 @@
         <template #empty>
           <div class="tbl-empty">
             <p>{{ hasFilter ? '没有符合条件的用户' : '暂无用户' }}</p>
-            <el-button v-if="hasFilter" link type="primary" @click="resetFilter">清空筛选条件</el-button>
+            <el-button v-if="hasFilter" data-testid="users-empty-reset" link type="primary" @click="resetFilter">清空筛选条件</el-button>
           </div>
         </template>
       </el-table>
@@ -70,28 +70,28 @@
     <el-dialog v-model="dialogVisible" :title="editing ? '编辑用户' : '新增用户'" width="32rem" destroy-on-close>
       <el-form ref="formRef" :model="form" label-width="6.5rem">
         <el-form-item label="用户名" required>
-          <el-input v-model="form.username" :disabled="editing" />
+          <el-input v-model="form.username" data-testid="users-form-username" :disabled="editing" />
         </el-form-item>
         <el-form-item v-if="!editing" label="密码" required>
-          <el-input v-model="form.password" type="password" show-password placeholder="至少 6 位" />
+          <el-input v-model="form.password" data-testid="users-form-password" type="password" show-password placeholder="至少 6 位" />
         </el-form-item>
-        <el-form-item label="姓名" required><el-input v-model="form.realName" /></el-form-item>
+        <el-form-item label="姓名" required><el-input v-model="form.realName" data-testid="users-form-realname" /></el-form-item>
         <el-form-item label="角色">
-          <el-select v-model="form.role" class="fill">
+          <el-select v-model="form.role" data-testid="users-form-role" class="fill">
             <el-option label="普通用户" value="User" />
             <el-option label="管理员" value="Admin" />
           </el-select>
         </el-form-item>
-        <el-form-item label="部门"><el-input v-model="form.department" /></el-form-item>
-        <el-form-item label="邮箱"><el-input v-model="form.email" /></el-form-item>
-        <el-form-item label="联系电话"><el-input v-model="form.phone" /></el-form-item>
+        <el-form-item label="部门"><el-input v-model="form.department" data-testid="users-form-department" /></el-form-item>
+        <el-form-item label="邮箱"><el-input v-model="form.email" data-testid="users-form-email" /></el-form-item>
+        <el-form-item label="联系电话"><el-input v-model="form.phone" data-testid="users-form-phone" /></el-form-item>
         <el-form-item label="启用">
-          <el-switch v-model="form.isActive" />
+          <el-switch v-model="form.isActive" data-testid="users-form-active" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="submit">保存</el-button>
+        <el-button data-testid="users-dialog-cancel" @click="dialogVisible = false">取消</el-button>
+        <el-button data-testid="users-dialog-save" type="primary" :loading="saving" @click="submit">保存</el-button>
       </template>
     </el-dialog>
 
@@ -101,14 +101,15 @@
       </p>
       <el-input
         v-model="newPassword"
+        data-testid="users-new-password"
         type="password"
         show-password
         placeholder="新密码（至少 6 位）"
         @keyup.enter="submitReset"
       />
       <template #footer>
-        <el-button @click="resetVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="submitReset">确认重置</el-button>
+        <el-button data-testid="users-password-cancel" @click="resetVisible = false">取消</el-button>
+        <el-button data-testid="users-password-save" type="primary" :loading="saving" @click="submitReset">确认重置</el-button>
       </template>
     </el-dialog>
   </div>

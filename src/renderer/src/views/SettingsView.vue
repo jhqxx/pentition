@@ -12,58 +12,58 @@
 
           <div class="field">
             <span class="field-label">数据库文件</span>
-            <el-input v-model="form.dbPath" class="path" readonly placeholder="未设置">
+            <el-input v-model="form.dbPath" data-testid="settings-db-path" class="path" readonly placeholder="未设置">
               <template #append>
-                <el-button :icon="FolderOpened" @click="pick('db')">选择目录</el-button>
+                <el-button data-testid="settings-pick-db" :icon="FolderOpened" @click="pick('db')">选择目录</el-button>
               </template>
             </el-input>
             <p class="hint">
               默认 <span class="mono">{{ defaults.dbPath }}</span>
-              <el-button link type="primary" @click="reveal('db')">在文件夹中显示</el-button>
+              <el-button data-testid="settings-reveal-db" link type="primary" @click="reveal('db')">在文件夹中显示</el-button>
             </p>
           </div>
 
           <div class="field">
             <span class="field-label">附件目录</span>
-            <el-input v-model="form.attachmentsDir" class="path" readonly placeholder="未设置">
+            <el-input v-model="form.attachmentsDir" data-testid="settings-attachments-path" class="path" readonly placeholder="未设置">
               <template #append>
-                <el-button :icon="FolderOpened" @click="pick('attachments')">选择目录</el-button>
+                <el-button data-testid="settings-pick-attachments" :icon="FolderOpened" @click="pick('attachments')">选择目录</el-button>
               </template>
             </el-input>
             <p class="hint">
               默认 <span class="mono">{{ defaults.attachmentsDir }}</span>；新上传的附件存到该目录，已有记录里的绝对路径不受影响。
-              <el-button link type="primary" @click="reveal('attachments')">打开目录</el-button>
+              <el-button data-testid="settings-reveal-attachments" link type="primary" @click="reveal('attachments')">打开目录</el-button>
             </p>
           </div>
 
 
           <div class="field">
             <span class="field-label">导入文件目录</span>
-            <el-input v-model="form.importDir" class="path" readonly placeholder="未设置">
+            <el-input v-model="form.importDir" data-testid="settings-import-path" class="path" readonly placeholder="未设置">
               <template #append>
-                <el-button :icon="FolderOpened" @click="pick('import')">选择目录</el-button>
+                <el-button data-testid="settings-pick-import" :icon="FolderOpened" @click="pick('import')">选择目录</el-button>
               </template>
             </el-input>
             <p class="hint">
               默认 <span class="mono">{{ defaults.importDir }}</span>；导入的 Excel 会按「导入-原文件名-年月日-时分秒」归档到这里。
-              <el-button link type="primary" @click="reveal('import')">打开目录</el-button>
+              <el-button data-testid="settings-reveal-import" link type="primary" @click="reveal('import')">打开目录</el-button>
             </p>
           </div>
 
           <div class="field">
             <span class="field-label">导出文件目录</span>
-            <el-input v-model="form.exportDir" class="path" readonly placeholder="未设置">
+            <el-input v-model="form.exportDir" data-testid="settings-export-path" class="path" readonly placeholder="未设置">
               <template #append>
-                <el-button :icon="FolderOpened" @click="pick('export')">选择目录</el-button>
+                <el-button data-testid="settings-pick-export" :icon="FolderOpened" @click="pick('export')">选择目录</el-button>
               </template>
             </el-input>
             <p class="hint">
               默认 <span class="mono">{{ defaults.exportDir }}</span>；台账、日志、统计报表按「前缀-年月日-时分秒」命名后存到这里。
-              <el-button link type="primary" @click="reveal('export')">打开目录</el-button>
+              <el-button data-testid="settings-reveal-export" link type="primary" @click="reveal('export')">打开目录</el-button>
             </p>
           </div>
 
-          <el-checkbox v-model="form.copyData" :disabled="!dbChanged" class="check-line">
+          <el-checkbox v-model="form.copyData" data-testid="settings-copy-data" :disabled="!dbChanged" class="check-line">
             迁移时复制当前数据库到新位置（不勾选则在新位置建一个空库）
           </el-checkbox>
         </section>
@@ -81,8 +81,8 @@
               恢复会覆盖当前数据库和附件，覆盖前自动留一份 <span class="mono">.pre-restore</span> 副本，随后重启应用。
             </p>
             <div class="backup-actions">
-              <el-button :icon="FolderOpened" :loading="backingUp" @click="doBackup">备份数据</el-button>
-              <el-button :icon="Upload" :loading="restoring" @click="doRestore">恢复数据</el-button>
+              <el-button data-testid="settings-backup" :icon="FolderOpened" :loading="backingUp" @click="doBackup">备份数据</el-button>
+              <el-button data-testid="settings-restore" :icon="Upload" :loading="restoring" @click="doRestore">恢复数据</el-button>
             </div>
           </div>
         </section>
@@ -110,7 +110,7 @@
           <div class="field">
             <span class="field-label">信访件办结期限</span>
             <div class="num-line">
-              <el-input-number v-model="form.letterSlaDays" :min="1" :max="3650" :step="1" :precision="0" :step-strictly="true" controls-position="right" />
+              <el-input-number v-model="form.letterSlaDays" data-testid="settings-letter-days" :min="1" :max="3650" :step="1" :precision="0" :step-strictly="true" controls-position="right" />
               <span class="unit">天</span>
             </div>
             <p class="hint">信访件没填「办理期限」时，按 接收时间 + 该天数 推算期限。</p>
@@ -120,7 +120,7 @@
           <div class="field">
             <span class="field-label">问题线索办结期限</span>
             <div class="num-line">
-              <el-input-number v-model="form.clueSlaDays" :min="1" :max="3650" :step="1" :precision="0" :step-strictly="true" controls-position="right" />
+              <el-input-number v-model="form.clueSlaDays" data-testid="settings-clue-days" :min="1" :max="3650" :step="1" :precision="0" :step-strictly="true" controls-position="right" />
               <span class="unit">天</span>
             </div>
             <p class="hint">线索没填「办理期限」时，按 接收时间 + 该天数 推算期限。</p>
@@ -130,7 +130,7 @@
           <div class="field">
             <span class="field-label">临期预警（两类共用）</span>
             <div class="num-line">
-              <el-input-number v-model="form.soonDays" :min="1" :max="3650" :step="1" :precision="0" :step-strictly="true" controls-position="right" />
+              <el-input-number v-model="form.soonDays" data-testid="settings-soon-days" :min="1" :max="3650" :step="1" :precision="0" :step-strictly="true" controls-position="right" />
               <span class="unit">天</span>
             </div>
             <p class="hint">距办理期限不足该天数时，状态显示为「临期」。</p>
@@ -145,7 +145,7 @@
           <div class="field">
             <span class="field-label">处置后应办结</span>
             <div class="num-line">
-              <el-input-number v-model="form.disposeDays" :min="1" :max="3650" :step="1" :precision="0" :step-strictly="true" controls-position="right" />
+              <el-input-number v-model="form.disposeDays" data-testid="settings-dispose-days" :min="1" :max="3650" :step="1" :precision="0" :step-strictly="true" controls-position="right" />
               <span class="unit">天</span>
             </div>
             <p class="hint">新建表单里填了「处置时间」后，「应办结时间」自动取 处置时间 + 该天数。</p>
@@ -157,7 +157,7 @@
               <span class="switch-label">允许取消「信访转线索」生成的关联</span>
               <p class="hint">只限制转化生成的关联；手工「关联线索」建立的关联任何时候都能取消。</p>
             </div>
-            <el-switch v-model="form.allowUnlinkClue" />
+            <el-switch v-model="form.allowUnlinkClue" data-testid="settings-allow-unlink" />
           </div>
 
           <ul class="legend">
@@ -175,8 +175,8 @@
     <span v-if="soonTooLate" class="save-hint">临期预警天数需小于最短办结期限</span>
     <span v-else-if="dirty" class="save-hint">有未保存的修改</span>
     <span v-else class="save-hint muted">已是最新</span>
-    <el-button :icon="RefreshLeft" @click="resetDefaults">恢复默认</el-button>
-    <el-button type="primary" :icon="Check" :loading="saving" :disabled="soonTooLate" @click="save">
+    <el-button data-testid="settings-reset-defaults" :icon="RefreshLeft" @click="resetDefaults">恢复默认</el-button>
+    <el-button data-testid="settings-save" type="primary" :icon="Check" :loading="saving" :disabled="soonTooLate" @click="save">
       保存并应用
     </el-button>
   </div>

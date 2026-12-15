@@ -6,8 +6,8 @@
         <span class="head-sub">{{ code || '尚未保存' }}</span>
       </div>
       <div class="head-actions">
-        <el-button type="primary" :icon="Check" :loading="saving" @click="save">保存</el-button>
-        <el-button :icon="Close" @click="goBack">取消</el-button>
+        <el-button data-testid="form-save" type="primary" :icon="Check" :loading="saving" @click="save">保存</el-button>
+        <el-button data-testid="form-cancel" :icon="Close" @click="goBack">取消</el-button>
       </div>
     </header>
 
@@ -15,6 +15,7 @@
       <button
         v-for="(title, index) in SECTION_TITLES"
         :key="title"
+        :data-testid="'form-section-' + index"
         type="button"
         class="sec-chip"
         :class="{ active: activeSection === index }"
@@ -47,6 +48,7 @@
           <el-form-item v-if="!isClue" label="线索编号">
             <el-select
               v-model="form.ParentCode"
+              data-testid="form-parent-code"
               class="fill"
               clearable
               filterable
@@ -75,13 +77,15 @@
             </el-select>
           </el-form-item>
           <el-form-item label="接收时间" prop="ReceiveTime" class="fi-receive">
-            <el-date-picker
-              v-model="form.ReceiveTime"
-              type="datetime"
-              format="YYYY-MM-DD HH:mm"
-              value-format="YYYY-MM-DD HH:mm:ss"
-              class="fill"
-            />
+            <div data-testid="form-receive-time" class="fill">
+              <el-date-picker
+                v-model="form.ReceiveTime"
+                type="datetime"
+                format="YYYY-MM-DD HH:mm"
+                value-format="YYYY-MM-DD HH:mm:ss"
+                class="fill"
+              />
+            </div>
           </el-form-item>
         </div>
       </section>
@@ -89,40 +93,41 @@
       <section class="block form-section">
         <div class="block-head">
           <h2 class="block-title">{{ targetSectionTitle }}</h2>
-          <el-button text type="primary" :icon="Plus" @click="addTarget">{{ addTargetLabel }}</el-button>
+          <el-button data-testid="form-add-target" text type="primary" :icon="Plus" @click="addTarget">{{ addTargetLabel }}</el-button>
         </div>
         <div v-for="(t, i) in targets" :key="t.key" class="target-card">
           <div class="target-head">
             <span class="target-index">{{ targetItemLabel(t, i) }}</span>
-            <el-button v-if="targets.length > 1" text type="danger" :icon="Delete" @click="removeTarget(i)">
+            <el-button v-if="targets.length > 1" :data-testid="'form-remove-target-' + i" text type="danger" :icon="Delete" @click="removeTarget(i)">
               删除
             </el-button>
           </div>
           <div class="grid">
             <el-form-item :label="isUnitTarget(t.TargetType) ? '被反映单位类型' : '被反映人类型'">
-              <el-select v-model="t.TargetType" class="fill" @change="onTargetTypeChange(t)">
+              <el-select v-model="t.TargetType" :data-testid="'form-target-type-' + i" class="fill" @change="onTargetTypeChange(t)">
                 <el-option v-for="o in options.被反映人类型" :key="o.value" :label="o.label" :value="o.value" />
               </el-select>
             </el-form-item>
             <template v-if="isUnitTarget(t.TargetType)">
               <el-form-item label="单位名称">
-                <el-input v-model="t.OrganizationName" class="fill" />
+                <el-input v-model="t.OrganizationName" :data-testid="'form-target-org-' + i" class="fill" />
               </el-form-item>
               <el-form-item label="法人姓名">
-                <el-input v-model="t.LegalPerson" class="fill" />
+                <el-input v-model="t.LegalPerson" :data-testid="'form-target-legal-' + i" class="fill" />
               </el-form-item>
               <el-form-item label="联系方式">
-                <el-input v-model="t.ContactPhone" class="fill" />
+                <el-input v-model="t.ContactPhone" :data-testid="'form-target-phone-' + i" class="fill" />
               </el-form-item>
               <el-form-item label="联系地址" class="span-2">
-                <el-input v-model="t.ContactAddress" class="fill" />
+                <el-input v-model="t.ContactAddress" :data-testid="'form-target-address-' + i" class="fill" />
               </el-form-item>
             </template>
             <template v-else>
-              <el-form-item label="姓名"><el-input v-model="t.TargetName" class="fill" /></el-form-item>
+              <el-form-item label="姓名"><el-input v-model="t.TargetName" :data-testid="'form-target-name-' + i" class="fill" /></el-form-item>
               <el-form-item :class="`fi-idcard-${i}`" label="身份证号">
                 <el-input
                   v-model="t.IdCard"
+                  :data-testid="'form-target-idcard-' + i"
                   class="fill"
                   maxlength="18"
                   placeholder="选填，18 位（末位可为 X）"
@@ -130,38 +135,41 @@
                 />
               </el-form-item>
               <el-form-item label="性别">
-                <el-select v-model="t.Gender" class="fill" clearable>
+              <el-select v-model="t.Gender" :data-testid="'form-target-gender-' + i" class="fill" clearable>
                   <el-option v-for="o in options.性别" :key="o.value" :label="o.label" :value="o.value" />
                 </el-select>
               </el-form-item>
               <el-form-item label="出生年月">
-                <el-date-picker v-model="t.BirthDate" type="date" value-format="YYYY-MM-DD" class="fill" />
+                <div :data-testid="'form-target-birth-' + i" class="fill">
+                  <el-date-picker v-model="t.BirthDate" type="date" value-format="YYYY-MM-DD" class="fill" />
+                </div>
               </el-form-item>
               <el-form-item label="职级">
-                <el-select v-model="t.TargetRank" class="fill" clearable>
+              <el-select v-model="t.TargetRank" :data-testid="'form-target-rank-' + i" class="fill" clearable>
                   <el-option v-for="o in options.职位层级" :key="o.value" :label="o.label" :value="o.value" />
                 </el-select>
               </el-form-item>
               <el-form-item label="政治面貌">
-                <el-select v-model="t.PoliticalStatus" class="fill" clearable>
+              <el-select v-model="t.PoliticalStatus" :data-testid="'form-target-political-' + i" class="fill" clearable>
                   <el-option v-for="o in options.政治面貌" :key="o.value" :label="o.label" :value="o.value" />
                 </el-select>
               </el-form-item>
               <el-form-item label="工作单位">
-                <el-input v-model="t.OrganizationName" class="fill" />
+                <el-input v-model="t.OrganizationName" :data-testid="'form-target-workunit-' + i" class="fill" />
               </el-form-item>
               <el-form-item label="职务">
-                <el-input v-model="t.TargetPost" class="fill" />
+                <el-input v-model="t.TargetPost" :data-testid="'form-target-post-' + i" class="fill" />
               </el-form-item>
               <el-form-item label="联系方式">
-                <el-input v-model="t.ContactPhone" class="fill" />
+                <el-input v-model="t.ContactPhone" :data-testid="'form-target-contact-' + i" class="fill" />
               </el-form-item>
               <el-form-item label="联系地址" class="span-2">
-                <el-input v-model="t.ContactAddress" class="fill" />
+                <el-input v-model="t.ContactAddress" :data-testid="'form-target-address-person-' + i" class="fill" />
               </el-form-item>
               <el-form-item label="工作经历" class="span-2">
                 <el-input
                   v-model="t.WorkExperience"
+                  :data-testid="'form-target-experience-' + i"
                   type="textarea"
                   :rows="5"
                   maxlength="2000"
@@ -178,17 +186,17 @@
         <h2 class="block-title">信访内容</h2>
         <div class="grid">
           <el-form-item label="举报形式">
-            <el-select v-model="form.ReportForm" class="fill" clearable>
+            <el-select v-model="form.ReportForm" data-testid="form-report-form" class="fill" clearable>
               <el-option v-for="o in options.举报形式" :key="o.value" :label="o.label" :value="o.value" />
             </el-select>
           </el-form-item>
           <el-form-item label="问题类型">
-            <el-input v-model="form.ProblemType" class="fill" maxlength="100" placeholder="手工填写" />
+            <el-input v-model="form.ProblemType" data-testid="form-problem-type" class="fill" maxlength="100" placeholder="手工填写" />
           </el-form-item>
-          <el-form-item label="举报人姓名"><el-input v-model="form.ReportName" /></el-form-item>
-          <el-form-item label="联系电话"><el-input v-model="form.ReportPhone" /></el-form-item>
+          <el-form-item label="举报人姓名"><el-input v-model="form.ReportName" data-testid="form-report-name" /></el-form-item>
+          <el-form-item label="联系电话"><el-input v-model="form.ReportPhone" data-testid="form-report-phone" /></el-form-item>
           <el-form-item label="反映问题摘要" class="span-3">
-            <el-input v-model="form.ProblemSummary" type="textarea" :rows="4" />
+            <el-input v-model="form.ProblemSummary" data-testid="form-problem-summary" type="textarea" :rows="4" />
           </el-form-item>
         </div>
       </section>
@@ -200,7 +208,7 @@
             <el-date-picker v-model="form.AssignTime" type="datetime" value-format="YYYY-MM-DD HH:mm:ss" class="fill" />
           </el-form-item>
           <el-form-item label="分办部室">
-            <el-select v-model="assignDepts" multiple class="fill" collapse-tags collapse-tags-tooltip>
+            <el-select v-model="assignDepts" data-testid="form-assign-depts" multiple class="fill" collapse-tags collapse-tags-tooltip>
               <el-option v-for="o in options.分办部室或片区" :key="o.value" :label="o.label" :value="o.value" />
             </el-select>
           </el-form-item>
@@ -210,7 +218,7 @@
             </el-select>
           </el-form-item>
           <el-form-item label="承办部室">
-            <el-select v-model="undertakeDepts" multiple class="fill" collapse-tags collapse-tags-tooltip>
+            <el-select v-model="undertakeDepts" data-testid="form-undertake-depts" multiple class="fill" collapse-tags collapse-tags-tooltip>
               <el-option v-for="o in options.承办部室或片区" :key="o.value" :label="o.label" :value="o.value" />
             </el-select>
           </el-form-item>
@@ -221,30 +229,35 @@
         <h2 class="block-title">处置信息</h2>
         <div class="grid">
           <el-form-item label="处置时间">
-            <el-date-picker
-              v-model="form.DisposeTime"
-              type="datetime"
-              value-format="YYYY-MM-DD HH:mm:ss"
-              class="fill"
-              @change="syncDeadlineFromDispose"
-            />
+            <div data-testid="form-dispose-time" class="fill">
+              <el-date-picker
+                v-model="form.DisposeTime"
+                type="datetime"
+                value-format="YYYY-MM-DD HH:mm:ss"
+                class="fill"
+                @change="syncDeadlineFromDispose"
+              />
+            </div>
           </el-form-item>
           <el-form-item label="应办结时间">
-            <el-date-picker v-model="form.Deadline" type="date" value-format="YYYY-MM-DD" class="fill" />
+            <div data-testid="form-deadline" class="fill">
+              <el-date-picker v-model="form.Deadline" type="date" value-format="YYYY-MM-DD" class="fill" />
+            </div>
           </el-form-item>
           <el-form-item label="处置方式">
-            <el-select v-model="form.DisposeMethod" class="fill" clearable>
+            <el-select v-model="form.DisposeMethod" data-testid="form-dispose-method" class="fill" clearable>
               <el-option v-for="o in options.处置方式" :key="o.value" :label="o.label" :value="o.value" />
             </el-select>
           </el-form-item>
           <el-form-item label="目前处置状态">
-            <el-select v-model="form.DisposeStatus" class="fill" clearable>
+            <el-select v-model="form.DisposeStatus" data-testid="form-dispose-status" class="fill" clearable>
               <el-option v-for="o in options.处置方式" :key="o.value" :label="o.label" :value="o.value" />
             </el-select>
           </el-form-item>
           <el-form-item label="处置进度情况" class="span-progress">
             <el-input
               v-model="form.DisposeProgress"
+              data-testid="form-dispose-progress"
               type="textarea"
               :rows="5"
               maxlength="2000"
@@ -253,7 +266,7 @@
             />
           </el-form-item>
           <el-form-item label="办理情况">
-            <el-input v-model="form.HandleStatus" type="textarea" :rows="4" placeholder="可写多行" />
+            <el-input v-model="form.HandleStatus" data-testid="form-handle-status" type="textarea" :rows="4" placeholder="可写多行" />
           </el-form-item>
         </div>
       </section>
@@ -265,6 +278,7 @@
             <el-select
               ref="disposeFormSelect"
               v-model="disposeForms"
+              data-testid="form-dispose-forms"
               class="fill"
               multiple
               clearable
@@ -279,6 +293,7 @@
           <el-form-item label="处置结果">
             <el-select
               v-model="form.DisposeResult"
+              data-testid="form-dispose-result"
               class="fill"
               clearable
               filterable
@@ -291,12 +306,14 @@
             <p class="field-hint">字典里没有的结果，输入后按回车即可，落库按原文保存。</p>
           </el-form-item>
           <el-form-item label="是否办结">
-            <el-select v-model="form.IsCompleted" class="fill">
+            <el-select v-model="form.IsCompleted" data-testid="form-is-completed" class="fill">
               <el-option v-for="o in options.是否办结" :key="o.value" :label="o.label" :value="o.value" />
             </el-select>
           </el-form-item>
           <el-form-item label="办结时间">
-            <el-date-picker v-model="form.CompleteTime" type="datetime" value-format="YYYY-MM-DD HH:mm:ss" class="fill" />
+            <div data-testid="form-complete-time" class="fill">
+              <el-date-picker v-model="form.CompleteTime" type="datetime" value-format="YYYY-MM-DD HH:mm:ss" class="fill" />
+            </div>
           </el-form-item>
         </div>
       </section>
@@ -310,7 +327,7 @@
             </div>
           </el-form-item>
           <el-form-item label="超期原因" class="span-2">
-            <el-input v-model="form.OverdueReason" />
+            <el-input v-model="form.OverdueReason" data-testid="form-overdue-reason" />
           </el-form-item>
         </div>
       </section>
@@ -318,9 +335,9 @@
       <section class="block form-section">
         <h2 class="block-title">办案人员</h2>
         <div class="grid">
-          <el-form-item label="主办人"><el-input v-model="form.MainHandler" /></el-form-item>
-          <el-form-item label="协办人"><el-input v-model="form.AssistantHandler" /></el-form-item>
-          <el-form-item label="审核人"><el-input v-model="form.AuditHandler" /></el-form-item>
+          <el-form-item label="主办人"><el-input v-model="form.MainHandler" data-testid="form-main-handler" /></el-form-item>
+          <el-form-item label="协办人"><el-input v-model="form.AssistantHandler" data-testid="form-assistant-handler" /></el-form-item>
+          <el-form-item label="审核人"><el-input v-model="form.AuditHandler" data-testid="form-audit-handler" /></el-form-item>
         </div>
       </section>
 
@@ -356,11 +373,11 @@
         <header class="block-head">
           <h2 class="block-title no-border">附件管理</h2>
           <div class="attach-actions">
-            <el-button :icon="Upload" :loading="uploading" @click="upload">上传附件</el-button>
-            <el-button :icon="Download" :disabled="!checked.length" @click="download">
+            <el-button data-testid="form-upload" :icon="Upload" :loading="uploading" @click="upload">上传附件</el-button>
+            <el-button data-testid="form-download-attachments" :icon="Download" :disabled="!checked.length" @click="download">
               下载所选{{ checked.length ? ` (${checked.length})` : '' }}
             </el-button>
-            <el-button :icon="Delete" :disabled="!checked.length" @click="removeAttachments">
+            <el-button data-testid="form-delete-attachments" :icon="Delete" :disabled="!checked.length" @click="removeAttachments">
               删除所选{{ checked.length ? ` (${checked.length})` : '' }}
             </el-button>
             <span class="attach-count mono">共 {{ attachments.length }} 个附件</span>

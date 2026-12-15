@@ -112,8 +112,8 @@ ${extraHead}
 </head>
 <body>
 <div class="toolbar">
-  <button onclick="window.print()">打印</button>
-  <button class="ghost" onclick="window.close()">关闭</button>
+  <button data-testid="print-preview-print" onclick="window.print()">打印</button>
+  <button class="ghost" data-testid="print-preview-close" onclick="window.close()">关闭</button>
 </div>
 ${body}
 </body>

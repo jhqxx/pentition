@@ -4,15 +4,16 @@
       <section class="pane pane-left">
         <header class="pane-head">
           <span class="pane-title">字典分类</span>
-          <el-button link type="primary" :icon="Plus" @click="openClassCreate">新增分类</el-button>
+          <el-button data-testid="dict-new-class" link type="primary" :icon="Plus" @click="openClassCreate">新增分类</el-button>
         </header>
         <div class="pane-search">
-          <el-input v-model="classKw" size="small" clearable placeholder="搜索分类" :prefix-icon="Search" />
+          <el-input v-model="classKw" data-testid="dict-class-search" size="small" clearable placeholder="搜索分类" :prefix-icon="Search" />
         </div>
         <ul class="class-list">
           <li
             v-for="item in filteredClasses"
             :key="item.Id"
+            :data-testid="'dict-class-' + item.Id"
             :class="['class-item', { active: item.Id === activeId }]"
             @click="selectClass(item.Id)"
           >
@@ -22,8 +23,8 @@
             </div>
             <span v-if="item.Description && item.Description !== item.ClassName" class="class-desc">{{ item.Description }}</span>
             <div class="class-actions">
-              <el-button link type="primary" @click.stop="openClassEdit(item)">编辑</el-button>
-              <el-button v-if="!item.isSystem" link type="danger" @click.stop="removeClass(item)">删除</el-button>
+              <el-button link type="primary" :data-testid="'dict-class-edit-' + item.Id" @click.stop="openClassEdit(item)">编辑</el-button>
+              <el-button v-if="!item.isSystem" link type="danger" :data-testid="'dict-class-delete-' + item.Id" @click.stop="removeClass(item)">删除</el-button>
             </div>
           </li>
           <li v-if="!filteredClasses.length" class="class-empty">
@@ -38,18 +39,19 @@
           <span class="pane-tools">
             <el-input
               v-model="kw"
+              data-testid="dict-item-search"
               class="pane-search-input"
               clearable
               placeholder="搜索键值 / 显示值"
               :prefix-icon="Search"
             />
-            <el-button v-if="items.length && !kw.trim()" link @click="toggleExpand">
+            <el-button v-if="items.length && !kw.trim()" data-testid="dict-toggle-expand" link @click="toggleExpand">
               {{ expandAll ? '收起全部' : '展开全部' }}
             </el-button>
             <span class="pane-hint">
               {{ kw.trim() ? `匹配 ${shownCount} / 共 ${totalItemCount}` : `共 ${totalItemCount} 项` }}
             </span>
-            <el-button type="primary" :icon="Plus" :disabled="!activeId" @click="openItemCreate()">
+            <el-button data-testid="dict-new-item" type="primary" :icon="Plus" :disabled="!activeId" @click="openItemCreate()">
               新增字典项
             </el-button>
           </span>
@@ -81,9 +83,9 @@
           </el-table-column>
           <el-table-column label="操作" width="188" class-name="cell-actions">
             <template #default="{ row }">
-              <el-button v-if="!row.ParentId" link type="primary" @click="openItemCreate(row)">加子项</el-button>
-              <el-button link type="primary" @click="openItemEdit(row)">编辑</el-button>
-              <el-button v-if="!activeClass?.isSystem" link type="danger" @click="removeItem(row)">删除</el-button>
+              <el-button v-if="!row.ParentId" link type="primary" :data-testid="'dict-add-child-' + row.Id" @click="openItemCreate(row)">加子项</el-button>
+              <el-button link type="primary" :data-testid="'dict-item-edit-' + row.Id" @click="openItemEdit(row)">编辑</el-button>
+              <el-button v-if="!activeClass?.isSystem" link type="danger" :data-testid="'dict-item-delete-' + row.Id" @click="removeItem(row)">删除</el-button>
             </template>
           </el-table-column>
           <template #empty>
@@ -96,22 +98,22 @@
     <el-dialog v-model="classDialog" :title="classForm.id ? '编辑字典分类' : '新增字典分类'" width="28rem" destroy-on-close>
       <el-form :model="classForm" label-width="5.5rem">
         <el-form-item label="字典名称" required>
-          <el-input v-model="classForm.className" />
+          <el-input v-model="classForm.className" data-testid="dict-class-name" />
         </el-form-item>
         <el-form-item label="说明">
-          <el-input v-model="classForm.description" type="textarea" :rows="2" />
+          <el-input v-model="classForm.description" data-testid="dict-class-desc" type="textarea" :rows="2" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="classDialog = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="submitClass">保存</el-button>
+        <el-button data-testid="dict-class-cancel" @click="classDialog = false">取消</el-button>
+        <el-button data-testid="dict-class-save" type="primary" :loading="saving" @click="submitClass">保存</el-button>
       </template>
     </el-dialog>
 
     <el-dialog v-model="itemDialog" :title="itemForm.id ? '编辑字典项' : '新增字典项'" width="30rem" destroy-on-close>
       <el-form :model="itemForm" label-width="5.5rem">
         <el-form-item label="上级项">
-          <el-select v-model="itemForm.parentId" clearable placeholder="无（二级字典项）" :disabled="itemForm.id > 0" class="fill">
+          <el-select v-model="itemForm.parentId" data-testid="dict-item-parent" clearable placeholder="无（二级字典项）" :disabled="itemForm.id > 0" class="fill">
             <el-option
               v-for="root in rootItems"
               :key="root.Id"
@@ -121,21 +123,21 @@
           </el-select>
         </el-form-item>
         <el-form-item label="键值" required>
-          <el-input v-model="itemForm.itemKey" placeholder="如 XS1001" />
+          <el-input v-model="itemForm.itemKey" data-testid="dict-item-key" placeholder="如 XS1001" />
         </el-form-item>
         <el-form-item label="显示值" required>
-          <el-input v-model="itemForm.itemValue" placeholder="如 基层报送" />
+          <el-input v-model="itemForm.itemValue" data-testid="dict-item-value" placeholder="如 基层报送" />
         </el-form-item>
         <el-form-item label="排序">
-          <el-input-number v-model="itemForm.sortOrder" :min="0" :max="9999" controls-position="right" />
+          <el-input-number v-model="itemForm.sortOrder" data-testid="dict-item-sort" :min="0" :max="9999" controls-position="right" />
         </el-form-item>
         <el-form-item label="说明">
-          <el-input v-model="itemForm.description" />
+          <el-input v-model="itemForm.description" data-testid="dict-item-desc" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="itemDialog = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="submitItem">保存</el-button>
+        <el-button data-testid="dict-item-cancel" @click="itemDialog = false">取消</el-button>
+        <el-button data-testid="dict-item-save" type="primary" :loading="saving" @click="submitItem">保存</el-button>
       </template>
     </el-dialog>
   </div>
