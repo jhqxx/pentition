@@ -36,11 +36,11 @@ describe('portable paths and migration', () => {
       platform: 'win32' as const,
       portableExecutableDir: 'D:\\U盘\\Petition',
     }
-    expect(portableRoot(winPortable)).toBe(path.resolve('D:\\U盘\\Petition'))
-    expect(portableDataDir(winPortable)).toBe(path.join(path.resolve('D:\\U盘\\Petition'), 'data'))
+    expect(portableRoot(winPortable)).toBe('D:\\U盘\\Petition')
+    expect(portableDataDir(winPortable)).toBe('D:\\U盘\\Petition\\data')
     expect(
       portableRoot({ ...winPortable, portableExecutableDir: '' }),
-    ).toBe(path.dirname('C:\\Temp\\app\\Petition.exe'))
+    ).toBe('C:\\Temp\\app')
     expect(
       portableRoot({
         isPackaged: true,

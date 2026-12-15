@@ -113,7 +113,7 @@ const unit = unitRaw
         tests: (item.assertionResults ?? []).length,
       })),
     }
-  : { ran: false, ok: false }
+  : { ran: false, ok: false, specs: [] }
 
 const coverage = coverageRaw?.total
   ? {
@@ -178,12 +178,12 @@ const upgrade = upgradeRaw
       platform: upgradeRaw.platform,
       arch: upgradeRaw.arch,
       reason: upgradeRaw.reason ?? '',
-      checks: upgradeRaw.checks ?? [],
+      checks: Array.isArray(upgradeRaw.checks) ? upgradeRaw.checks : [],
       failures: upgradeRaw.failures ?? [],
       oldApp: upgradeRaw.oldApp ?? '',
       newApp: upgradeRaw.newApp ?? '',
     }
-  : { ran: false, ok: false }
+  : { ran: false, ok: false, skipped: false, checks: [], failures: [] }
 
 const portable = portableRaw
   ? {
@@ -195,7 +195,7 @@ const portable = portableRaw
       source: portableRaw.source ?? '',
       expectedDataDir: portableRaw.expectedDataDir ?? '',
       actualUserDataDir: portableRaw.actualUserDataDir ?? '',
-      checks: portableRaw.checks ?? [],
+      checks: Array.isArray(portableRaw.checks) ? portableRaw.checks : [],
       failures: portableRaw.failures ?? [],
     }
   : { ran: false, ok: true, checks: [], failures: [] }
@@ -364,21 +364,21 @@ if (portable.ran) {
   )
 }
 
-const e2eRows = e2e.specs
+const e2eRows = (e2e.specs ?? [])
   .map(
     (spec) =>
       `<tr><td>${escapeHtml(spec.title)}</td><td><code>${escapeHtml(spec.file)}:${spec.line}</code></td><td>${badge(spec.status === 'passed', spec.status === 'passed' ? '通过' : spec.status === 'skipped' ? '跳过' : '失败')}</td><td>${durationText(spec.duration)}</td></tr>`,
   )
   .join('\n')
 
-const upgradeRows = upgrade.checks
+const upgradeRows = (upgrade.checks ?? [])
   .map(
     (item) =>
       `<tr><td>${escapeHtml(item.name)}</td><td>${badge(Boolean(item.ok), item.ok ? '通过' : '失败')}</td><td>${escapeHtml(item.detail)}</td></tr>`,
   )
   .join('\n')
 
-const portableRows = portable.checks
+const portableRows = (portable.checks ?? [])
   .map(
     (item) =>
       `<tr><td>${escapeHtml(item.name)}</td><td>${badge(Boolean(item.ok), item.ok ? '通过' : '失败')}</td><td>${escapeHtml(item.detail)}</td></tr>`,

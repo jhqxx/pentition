@@ -10,6 +10,10 @@ export interface PortableOptions {
   portableExecutableDir?: string | null
 }
 
+function platformPath(platform: NodeJS.Platform): typeof path.posix | typeof path.win32 {
+  return platform === 'win32' ? path.win32 : path.posix
+}
+
 /**
  * 「随程序一起搬走」的根目录。
  * - 打包后 Windows portable：自解压壳所在目录（真实进程在 %TEMP%，不能按 exePath 推导）
@@ -18,20 +22,21 @@ export interface PortableOptions {
  * - 开发态：项目根目录
  */
 export function portableRoot(options: PortableOptions): string {
-  if (!options.isPackaged) return options.appPath
+  const pathApi = platformPath(options.platform)
+  if (!options.isPackaged) return pathApi.resolve(options.appPath)
   if (options.platform === 'darwin') {
-    return path.resolve(path.dirname(options.exePath), '..', '..', '..')
+    return pathApi.resolve(pathApi.dirname(options.exePath), '..', '..', '..')
   }
   if (options.platform === 'win32') {
     const portableDir = options.portableExecutableDir?.trim()
-    if (portableDir) return path.resolve(portableDir)
+    if (portableDir) return pathApi.resolve(portableDir)
   }
-  return path.dirname(options.exePath)
+  return pathApi.dirname(options.exePath)
 }
 
 /** 数据目录固定为 `<根目录>/data`，库里不写任何绝对路径，整包复制即可换机器 */
 export function portableDataDir(options: PortableOptions): string {
-  return path.join(portableRoot(options), 'data')
+  return platformPath(options.platform).join(portableRoot(options), 'data')
 }
 
 /** 目录可写探测：不能写就退回系统默认位置，避免把应用卡死在只读介质上 */
